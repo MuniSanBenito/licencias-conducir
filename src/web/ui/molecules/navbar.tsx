@@ -1,12 +1,9 @@
 'use client'
 import {
-  IconCalendarOff,
-  IconCalendarTime,
-  IconLayoutDashboard,
+  IconCategory,
+  IconClipboardCheck,
   IconLogout,
-  IconSchool,
-  IconStethoscope,
-  IconUsers,
+  IconQuestionMark,
 } from '@tabler/icons-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -14,13 +11,18 @@ import { toast } from 'sonner'
 import { twJoin } from 'tailwind-merge'
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Tablero', icon: IconLayoutDashboard },
-  { href: '/ciudadanos', label: 'Ciudadanos', icon: IconUsers },
-  { href: '/turnos-curso', label: 'Turnos Curso', icon: IconSchool },
-  { href: '/turnos-psicofisico', label: 'Turnos Psicofísico', icon: IconStethoscope },
-  { href: '/dias-inhabiles', label: 'Días inhábiles', icon: IconCalendarOff },
-  { href: '/excepciones-psicofisico', label: 'Excepciones psicofísico', icon: IconCalendarTime },
+  { href: '/escritorio', label: 'Exámenes', icon: IconClipboardCheck },
+  { href: '/categorias', label: 'Categorías', icon: IconCategory },
+  { href: '/preguntas', label: 'Preguntas', icon: IconQuestionMark },
 ]
+
+function rutaActiva(pathname: string, href: string) {
+  if (href === '/escritorio') {
+    return pathname === '/escritorio' || pathname.startsWith('/examenes')
+  }
+
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
 
 export function Navbar() {
   const pathname = usePathname()
@@ -51,7 +53,7 @@ export function Navbar() {
       <nav className="flex-1 py-4">
         <ul className="menu w-full gap-1 px-2">
           {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href
+            const isActive = rutaActiva(pathname, item.href)
             return (
               <li key={item.href}>
                 <Link

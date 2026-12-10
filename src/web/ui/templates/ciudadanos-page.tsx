@@ -11,12 +11,13 @@ import {
   IconSelector,
   IconTrash,
 } from '@tabler/icons-react'
+import { flexRender } from '@tanstack/react-table'
 import {
-  createColumnHelper,
-  flexRender,
   getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+  legacyCreateColumnHelper,
+  useLegacyTable,
+  type LegacyColumnDef,
+} from '@tanstack/react-table/legacy'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -24,7 +25,7 @@ import { twJoin } from 'tailwind-merge'
 import { BuscarForm } from '../atoms/buscar-form'
 import { CiudadanoForm } from '../organisms/ciudadano-form'
 
-const columnHelper = createColumnHelper<Ciudadano>()
+const columnHelper = legacyCreateColumnHelper<Ciudadano>()
 
 function buildColumns(
   onEdit: (ciudadano: Ciudadano) => void,
@@ -168,9 +169,9 @@ export function CiudadanosPage({ ciudadanos, page, totalPages, totalDocs }: Prop
 
   const columns = buildColumns(handleClickEdit, handleClickDelete)
 
-  const table = useReactTable({
+  const table = useLegacyTable({
     data: ciudadanos,
-    columns,
+    columns: columns as LegacyColumnDef<Ciudadano>[],
     getCoreRowModel: getCoreRowModel(),
   })
 

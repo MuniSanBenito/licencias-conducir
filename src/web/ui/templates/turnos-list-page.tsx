@@ -37,12 +37,13 @@ import {
   IconUser,
   IconX,
 } from '@tabler/icons-react'
+import { flexRender } from '@tanstack/react-table'
 import {
-  createColumnHelper,
-  flexRender,
   getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
+  legacyCreateColumnHelper,
+  useLegacyTable,
+  type LegacyColumnDef,
+} from '@tanstack/react-table/legacy'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type FieldErrors } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -96,7 +97,7 @@ function formatCiudadanoDniTabla(row: TurnoPopulated): string {
   return row.ciudadano.dni
 }
 
-const columnHelper = createColumnHelper<TurnoPopulated>()
+const columnHelper = legacyCreateColumnHelper<TurnoPopulated>()
 
 function buildColumns() {
   return [
@@ -536,9 +537,9 @@ export function TurnosListPage({
 
   const columns = buildColumns()
 
-  const table = useReactTable({
+  const table = useLegacyTable({
     data: rows,
-    columns,
+    columns: columns as LegacyColumnDef<TurnoPopulated>[],
     getCoreRowModel: getCoreRowModel(),
     meta: { onDelete, onEdit },
   })

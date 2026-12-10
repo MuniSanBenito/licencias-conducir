@@ -35,7 +35,7 @@ export function LoginPage() {
       })
       if (response.user) {
         toast.success('Inicio de sesión exitoso')
-        router.replace('/')
+        router.replace('/escritorio')
       } else {
         toast.error('Ocurrió un error al iniciar sesión')
       }

@@ -76,6 +76,11 @@ export interface Config {
     'horario-psicofisico-excepcion': HorarioPsicofisicoExcepcion;
     'turno-curso': TurnoCurso;
     'turno-psicofisico': TurnoPsicofisico;
+    fut: Fut;
+    pregunta: Pregunta;
+    'imagen-pregunta': ImagenPregunta;
+    'categoria-examen': CategoriaExaman;
+    examen: Examan;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -91,6 +96,11 @@ export interface Config {
     'horario-psicofisico-excepcion': HorarioPsicofisicoExcepcionSelect<false> | HorarioPsicofisicoExcepcionSelect<true>;
     'turno-curso': TurnoCursoSelect<false> | TurnoCursoSelect<true>;
     'turno-psicofisico': TurnoPsicofisicoSelect<false> | TurnoPsicofisicoSelect<true>;
+    fut: FutSelect<false> | FutSelect<true>;
+    pregunta: PreguntaSelect<false> | PreguntaSelect<true>;
+    'imagen-pregunta': ImagenPreguntaSelect<false> | ImagenPreguntaSelect<true>;
+    'categoria-examen': CategoriaExamenSelect<false> | CategoriaExamenSelect<true>;
+    examen: ExamenSelect<false> | ExamenSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -168,6 +178,7 @@ export interface Dev {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -188,7 +199,6 @@ export interface Dev {
  */
 export interface Archivo {
   id: string;
-  prefix?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -218,6 +228,7 @@ export interface Usuario {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -318,6 +329,160 @@ export interface TurnoPsicofisico {
   createdAt: string;
 }
 /**
+ * Formulario único. Identifica el trámite y define qué exámenes se generan.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "fut".
+ */
+export interface Fut {
+  id: string;
+  fut: string;
+  dni?: string | null;
+  apellido: string;
+  nombre: string;
+  categorias: ('motos' | 'autos' | 'otros')[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Banco local. Cada pregunta pertenece a un tipo de examen.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pregunta".
+ */
+export interface Pregunta {
+  id: string;
+  /**
+   * Slug de la categoría del examen.
+   */
+  tipo: string;
+  enunciado: string;
+  /**
+   * Si se responde mal, el examen no puede aprobarse.
+   */
+  esClave?: boolean | null;
+  /**
+   * Opcional. Por ejemplo, la señal que hay que reconocer.
+   */
+  imagen?: (string | null) | ImagenPregunta;
+  activa?: boolean | null;
+  opciones: {
+    texto: string;
+    esCorrecta?: boolean | null;
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Imágenes del banco, por ejemplo una señal de tránsito.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "imagen-pregunta".
+ */
+export interface ImagenPregunta {
+  id: string;
+  alt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * Cada categoría define cuántas preguntas entran en el examen. Las claves entran siempre.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categoria-examen".
+ */
+export interface CategoriaExaman {
+  id: string;
+  /**
+   * Se arma con el nombre y no cambia. Las preguntas y los trámites lo usan.
+   */
+  slug: string;
+  nombre: string;
+  /**
+   * Cuántas preguntas activas entran en el examen. Si hay menos, entran todas.
+   */
+  cantidad: number;
+  /**
+   * General entra sola. Las demás se eligen en el trámite.
+   */
+  siempre?: boolean | null;
+  /**
+   * Orden de la sección dentro del examen. El menor va primero.
+   */
+  orden: number;
+  /**
+   * Una inactiva no entra en exámenes nuevos ni se ofrece en el trámite.
+   */
+  activa?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Instancia generada para un FUT. Las preguntas quedan congeladas al crearlo.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "examen".
+ */
+export interface Examan {
+  id: string;
+  titulo: string;
+  fut: string | Fut;
+  tipo: string;
+  /**
+   * Enviado espera al evaluador. Corregido ya tiene su decisión.
+   */
+  estado: 'pendiente' | 'enviado' | 'corregido' | 'rendido';
+  /**
+   * Cerrado impide que la persona responda. No corrige ni borra respuestas.
+   */
+  abierto?: boolean | null;
+  puntaje?: number | null;
+  aprobado?: boolean | null;
+  /**
+   * Momento en que se presentó el examen. No cambia al corregir.
+   */
+  enviadoEn?: string | null;
+  preguntas: {
+    enunciado: string;
+    indiceCorrecta: number;
+    indicesCorrectas?: number[] | null;
+    /**
+     * Si está mal, el examen no puede aprobarse.
+     */
+    clave?: boolean | null;
+    imagenUrl?: string | null;
+    /**
+     * Primera opción elegida. Se conserva para los exámenes de una sola respuesta.
+     */
+    respuesta?: number | null;
+    /**
+     * Opciones elegidas. Quien rinde las envía y el evaluador puede cambiarlas.
+     */
+    respuestasElegidas?: number[] | null;
+    /**
+     * Categoría de esta pregunta dentro del examen único.
+     */
+    categoria?: string | null;
+    opciones: {
+      texto: string;
+      id?: string | null;
+    }[];
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -372,6 +537,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'turno-psicofisico';
         value: string | TurnoPsicofisico;
+      } | null)
+    | ({
+        relationTo: 'fut';
+        value: string | Fut;
+      } | null)
+    | ({
+        relationTo: 'pregunta';
+        value: string | Pregunta;
+      } | null)
+    | ({
+        relationTo: 'imagen-pregunta';
+        value: string | ImagenPregunta;
+      } | null)
+    | ({
+        relationTo: 'categoria-examen';
+        value: string | CategoriaExaman;
+      } | null)
+    | ({
+        relationTo: 'examen';
+        value: string | Examan;
       } | null);
   globalSlug?: string | null;
   user:
@@ -438,6 +623,7 @@ export interface DevSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -453,7 +639,6 @@ export interface DevSelect<T extends boolean = true> {
  * via the `definition` "archivo_select".
  */
 export interface ArchivoSelect<T extends boolean = true> {
-  prefix?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -480,6 +665,7 @@ export interface UsuarioSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -553,6 +739,106 @@ export interface TurnoPsicofisicoSelect<T extends boolean = true> {
   hora?: T;
   estado?: T;
   observaciones?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "fut_select".
+ */
+export interface FutSelect<T extends boolean = true> {
+  fut?: T;
+  dni?: T;
+  apellido?: T;
+  nombre?: T;
+  categorias?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pregunta_select".
+ */
+export interface PreguntaSelect<T extends boolean = true> {
+  tipo?: T;
+  enunciado?: T;
+  esClave?: T;
+  imagen?: T;
+  activa?: T;
+  opciones?:
+    | T
+    | {
+        texto?: T;
+        esCorrecta?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "imagen-pregunta_select".
+ */
+export interface ImagenPreguntaSelect<T extends boolean = true> {
+  alt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categoria-examen_select".
+ */
+export interface CategoriaExamenSelect<T extends boolean = true> {
+  slug?: T;
+  nombre?: T;
+  cantidad?: T;
+  siempre?: T;
+  orden?: T;
+  activa?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "examen_select".
+ */
+export interface ExamenSelect<T extends boolean = true> {
+  titulo?: T;
+  fut?: T;
+  tipo?: T;
+  estado?: T;
+  abierto?: T;
+  puntaje?: T;
+  aprobado?: T;
+  enviadoEn?: T;
+  preguntas?:
+    | T
+    | {
+        enunciado?: T;
+        indiceCorrecta?: T;
+        indicesCorrectas?: T;
+        clave?: T;
+        imagenUrl?: T;
+        respuesta?: T;
+        respuestasElegidas?: T;
+        categoria?: T;
+        opciones?:
+          | T
+          | {
+              texto?: T;
+              id?: T;
+            };
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

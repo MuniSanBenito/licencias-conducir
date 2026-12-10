@@ -5,8 +5,9 @@ Proyecto enfocado en un **MVP de turnero** para el área de Licencias. El alcanc
 
 ## Alcance del Producto
 
-- **Incluye en esta etapa**: asignación de turnos, agenda operativa, seguimiento de estados de atención y soporte administrativo interno.
-- **No incluye por ahora**: sistema integral completo de licencias, gestión documental avanzada y flujos administrativos extendidos.
+- **Turnero**: agenda operativa de curso y psicofísico. El código sigue en el repo.
+- **Exámenes teóricos**: el FUT es el identificador único del trámite y es solo un número. Las categorías a rendir (`motos`, `autos`, `otros`) son selección múltiple. El primer examen incluye las preguntas generales y las de cada categoría elegida. Quien rinde entra sin cuenta con FUT, DNI, nombre y apellido. Si el FUT no existe, lo crea y empieza. El personal logueado busca el FUT o recorre los exámenes presentados, del más nuevo al más viejo y de a una página. Cada FUT arranca con un solo examen y las categorías se ven adentro. Si ese examen ya fue presentado y faltó una categoría, el evaluador suma un examen nuevo, solo con esa categoría, y el presentado no cambia. Corrige las respuestas y define si está aprobado o desaprobado.
+- **Local**: para pruebas, `DATABASE_URI=file:./data/local.db` usa SQLite. No hace falta Mongo ni storage remoto. El usuario local sale de `LOCAL_USER_EMAIL` y `LOCAL_USER_PASSWORD` en `.env`.
 
 ## Stack y Arquitectura
 
@@ -14,7 +15,7 @@ Proyecto enfocado en un **MVP de turnero** para el área de Licencias. El alcanc
 - **CMS**: Payload CMS 3.0
 - **Lenguaje**: TypeScript
 - **UI**: daisyUI + Tailwind CSS (solo para layout)
-- **Base de datos**: MongoDB
+- **Base de datos**: MongoDB en el entorno municipal. SQLite (`file:`) para pruebas locales.
 - **Runtime**: Bun
 
 ```text
@@ -33,9 +34,10 @@ src/
    bun install
    ```
 2. Configurar `.env` con:
-   - `DATABASE_URI`
+   - `DATABASE_URI` (`file:./data/local.db` en local, o `mongodb://` / `mongodb+srv://`)
    - `PAYLOAD_SECRET`
    - `NEXT_PUBLIC_SERVER_URL`
+   - `LOCAL_USER_EMAIL` y `LOCAL_USER_PASSWORD` (solo la base `file:`, para entrar al escritorio y al admin)
 3. Levantar entorno de desarrollo:
    ```bash
    bun dev
