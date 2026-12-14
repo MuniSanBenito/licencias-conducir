@@ -101,8 +101,7 @@ function FormularioCategoriaFaltante({
         <header>
           <h3 className="text-lg font-bold">Falta una categoría</h3>
           <p className="mt-2">
-            El examen ya calificado no cambia. Se arma uno nuevo, solo con esa categoría. La persona lo ve al entrar con
-            su FUT.
+            El examen ya calificado no cambia. Se arma uno nuevo, solo con esa categoría, y queda preparado hasta que lo habilites en una tablet.
           </p>
         </header>
         <fieldset className="fieldset">

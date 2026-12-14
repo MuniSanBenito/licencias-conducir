@@ -1,7 +1,7 @@
 'use client'
 
 import { crearFut } from '@/exams/acciones'
-import { FUT_PATTERN, MENSAJE_FUT, normalizarFut } from '@/exams/reglas'
+import { DNI_PATTERN, FUT_PATTERN, MENSAJE_FUT, normalizarDni, normalizarFut } from '@/exams/reglas'
 import { IconClipboardPlus, IconLoader2 } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -11,6 +11,7 @@ type OpcionCategoria = { slug: string; nombre: string }
 
 type AltaFutValues = {
   fut: string
+  dni: string
   apellido: string
   nombre: string
   categorias: string[]
@@ -31,6 +32,7 @@ export function AltaFutForm({
   } = useForm<AltaFutValues>({
     defaultValues: {
       fut: futInicial,
+      dni: '',
       apellido: '',
       nombre: '',
       categorias: [],
@@ -40,6 +42,7 @@ export function AltaFutForm({
   const onSubmit = handleSubmit(async (data) => {
     const result = await crearFut({
       fut: data.fut,
+      dni: data.dni,
       apellido: data.apellido,
       nombre: data.nombre,
       categorias: data.categorias,
@@ -77,6 +80,28 @@ export function AltaFutForm({
             {errors.fut.message}
           </p>
         )}
+      </fieldset>
+
+      <fieldset className="fieldset">
+        <label className="fieldset-legend" htmlFor="alta-dni">
+          DNI
+        </label>
+        <input
+          id="alta-dni"
+          className="input input-bordered w-full"
+          inputMode="numeric"
+          aria-invalid={errors.dni ? true : undefined}
+          aria-describedby={errors.dni ? 'alta-dni-error' : undefined}
+          {...register('dni', {
+            required: 'Ingresá el DNI',
+            validate: (value) => DNI_PATTERN.test(normalizarDni(value)) || 'El DNI debe tener 7 u 8 números',
+          })}
+        />
+        {errors.dni ? (
+          <p id="alta-dni-error" role="alert" className="text-error text-sm">
+            {errors.dni.message}
+          </p>
+        ) : null}
       </fieldset>
 
       <fieldset className="fieldset">

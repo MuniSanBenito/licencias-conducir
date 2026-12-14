@@ -1,4 +1,5 @@
 import { etiquetaExamen, MENSAJE_EXAMEN_CERRADO, puedeRendirExamen } from '@/exams/reglas'
+import { SalirTablet } from '../molecules/salir-tablet'
 import type { ExamenVisible } from '@/exams/tipos'
 import Link from 'next/link'
 import { twJoin } from 'tailwind-merge'
@@ -67,19 +68,35 @@ export function RendirExamenPage({
           <h2 id="rendir-heading" className="text-3xl font-bold">
             {etiquetaExamen(examen.tipo, nombres)}
           </h2>
-          {puedeRendirExamen(examen.estado, examen.abierto) ? (
+          {puedeRendirExamen(examen.estado, examen.abierto, examen.fase) ? (
             <p className="text-base leading-relaxed">
-              Marcá una sola opción por pregunta. Si dice que marques todas, puede haber más de una correcta. Si
-              alguna queda sin responder, vas a ver cuáles faltan antes de poder enviarlo.
+              Marcá una sola opción por pregunta. Si dice que marques todas, puede haber más de una correcta. Las
+              preguntas obligatorias tienen que estar respondidas. El resto puede quedar en blanco: antes de enviar vas
+              a ver cuáles faltan y cuentan como no acertadas.
             </p>
           ) : null}
         </section>
-        <Link className="btn btn-ghost" href={volverHref}>
-          Volver
-        </Link>
+        {volverHref === '/' ? (
+          <SalirTablet />
+        ) : (
+          <Link className="btn btn-ghost" href={volverHref}>
+            Volver
+          </Link>
+        )}
       </header>
 
-      {puedeRendirExamen(examen.estado, examen.abierto) ? (
+      {examen.fase === 'pausado' && examen.estado === 'pendiente' ? (
+        <article className="card card-border bg-base-100">
+          <section className="card-body gap-3">
+            <p className="badge badge-warning w-fit">Pausado</p>
+            <h3 className="text-xl font-bold">El instructor pausó el examen</h3>
+            <p className="max-w-2xl leading-relaxed">Las respuestas guardadas se conservan. Esperá a que lo reanude.</p>
+            <a className="btn btn-outline w-fit" href={recargarHref ?? `/rendir/${encodeURIComponent(examen.fut)}`}>
+              Recargar
+            </a>
+          </section>
+        </article>
+      ) : puedeRendirExamen(examen.estado, examen.abierto, examen.fase) ? (
         <RendirExamenForm
           fut={examen.fut}
           tipo={examen.tipo}

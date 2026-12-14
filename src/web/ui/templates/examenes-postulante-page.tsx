@@ -1,6 +1,6 @@
 import { etiquetasCategorias, nombresDeCategorias, type CategoriaCatalogo } from '@/exams/reglas'
 import type { FutVista } from '@/exams/tipos'
-import Link from 'next/link'
+import { SalirTablet } from '../molecules/salir-tablet'
 import { ListaExamenesPostulante } from '../organisms/lista-examenes-postulante'
 import { PortalPostulante } from './portal-postulante'
 
@@ -22,9 +22,7 @@ export function ExamenesPostulantePage({
             {fut.apellido}, {fut.nombre} · {etiquetasCategorias(fut.categorias, nombres)}
           </p>
         </section>
-        <Link className="btn btn-ghost" href="/">
-          Salir
-        </Link>
+        <SalirTablet etiqueta="Salir" />
       </header>
       <ListaExamenesPostulante
         fut={fut.fut}

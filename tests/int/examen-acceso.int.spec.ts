@@ -7,6 +7,9 @@ import {
   examenEstaAbierto,
   MENSAJE_CATEGORIAS_BLOQUEADAS,
   MENSAJE_EXAMEN_CERRADO,
+  faseExamen,
+  identidadParcial,
+  MENSAJE_CATEGORIAS_EN_CURSO,
   puedeEditarCategorias,
   puedeRendirExamen,
   textoPuedeRendir,
@@ -112,11 +115,28 @@ describe('abrir y cerrar el examen', () => {
     expect(puedeRendirExamen('rendido', false)).toBe(false)
   })
 
+  it('un examen preparado o habilitado no se rinde hasta tocar Comenzar', () => {
+    expect(faseExamen(undefined, true, 'pendiente')).toBe('en_curso')
+    expect(faseExamen(undefined, false, 'pendiente')).toBe('preparado')
+    expect(puedeRendirExamen('pendiente', true, 'habilitado')).toBe(false)
+    expect(puedeRendirExamen('pendiente', false, 'preparado')).toBe(false)
+    expect(puedeRendirExamen('pendiente', false, 'pausado')).toBe(false)
+    expect(puedeRendirExamen('pendiente', true, 'en_curso')).toBe(true)
+  })
+
   it('las categorías se editan solo mientras está pendiente', () => {
     expect(puedeEditarCategorias('pendiente')).toBe(true)
+    expect(puedeEditarCategorias('pendiente', 'habilitado')).toBe(true)
+    expect(puedeEditarCategorias('pendiente', 'en_curso')).toBe(false)
+    expect(puedeEditarCategorias('pendiente', 'pausado')).toBe(false)
     expect(puedeEditarCategorias('enviado')).toBe(false)
     expect(puedeEditarCategorias('corregido')).toBe(false)
     expect(puedeEditarCategorias('rendido')).toBe(false)
+    expect(MENSAJE_CATEGORIAS_EN_CURSO).toContain('ya empezó')
+  })
+
+  it('la tablet muestra una identidad parcial', () => {
+    expect(identidadParcial({ nombre: 'Ana María', apellido: 'perez', dni: '30111222' })).toBe('Ana P. · DNI ···222')
   })
 
   it('abrir un examen ya enviado avisa que no se puede rendir de nuevo', () => {

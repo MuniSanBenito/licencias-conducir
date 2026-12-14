@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { puntajeDeConjuntos, puedeAprobarConClaves } from '@/exams/preguntas-banco'
 import {
   armarCorreccion,
   armarEntrega,
+  armarRectificaciones,
   calcularResultado,
   coincidenDatosPostulante,
+  copiaDeEntrega,
+  mensajeObligatorias,
+  motivoSiSeAparta,
   normalizarDni,
+  numerosObligatoriosSinRespuesta,
   FUT_PATTERN,
   normalizarFut,
   CATALOGO_INICIAL,
@@ -91,6 +97,64 @@ describe('exámenes según la categoría del FUT', () => {
       puntaje: 0,
       aprobado: true,
     })
+  })
+
+  it('una pregunta obligatoria vacía no deja enviar y no revela la opción correcta', () => {
+    expect(numerosObligatoriosSinRespuesta([true, false], [[], [1]])).toEqual([1])
+    expect(mensajeObligatorias([1, 4])).toBe(
+      'Faltan preguntas obligatorias: 1, 4. Respondelas para enviar el examen.',
+    )
+    expect(mensajeObligatorias([1])).not.toContain('correcta')
+  })
+
+  it('un blanco común cuenta como no acertado y no obliga a completarlo para corregir', () => {
+    expect(puntajeDeConjuntos([[], [0], [1], [2], [3]], [[0], [0], [1], [2], [3]])).toEqual({
+      aciertos: 4,
+      puntaje: 80,
+    })
+    expect(puntajeDeConjuntos([[0], [1], [2], [0]], [[0], [1], [2], [3]])).toEqual({
+      aciertos: 3,
+      puntaje: 75,
+    })
+    expect(puedeAprobarConClaves([[]], [[0]], [true])).toBe(false)
+    expect(puedeAprobarConClaves([[1]], [[0]], [true])).toBe(false)
+    expect(puedeAprobarConClaves([[0]], [[0]], [true])).toBe(true)
+  })
+
+  it('el 80 por ciento recomienda y apartarse exige motivo', () => {
+    expect(motivoSiSeAparta(80, true, '')).toBe('')
+    expect(motivoSiSeAparta(79, false, '')).toBe('')
+    expect(motivoSiSeAparta(100, false, 'La persona no completó el examen')).toBe(
+      'La persona no completó el examen',
+    )
+    expect(() => motivoSiSeAparta(79, true, 'corto')).toThrow('80')
+    expect(() => motivoSiSeAparta(80, false, '')).toThrow('80')
+  })
+
+  it('la corrección no reemplaza la entrega original', () => {
+    const original = copiaDeEntrega([[0], []])
+    const cambios = armarRectificaciones(
+      [
+        { id: 'general', numero: 1 },
+        { id: 'clave', numero: 2 },
+      ],
+      original,
+      [[0], [1]],
+      { clave: 'La persona marcó la opción correcta y el lápiz no tomó' },
+    )
+
+    expect(original).toEqual([[0], []])
+    expect(cambios).toEqual([
+      {
+        preguntaId: 'clave',
+        anteriores: [],
+        nuevas: [1],
+        motivo: 'La persona marcó la opción correcta y el lápiz no tomó',
+      },
+    ])
+    expect(() =>
+      armarRectificaciones([{ id: 'clave', numero: 2 }], [[]], [[1]], { clave: 'corto' }),
+    ).toThrow('pregunta 2')
   })
 
   it('el evaluador puede desaprobar aunque el puntaje llegue a 80', () => {

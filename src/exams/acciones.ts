@@ -10,6 +10,7 @@ import { generarExamenesParaFut, preguntasActivasDeTipo } from './generar-examen
 import { rearmarPreguntas, type PreguntaArmada } from './rearmar-preguntas'
 import {
   indicesCorrectos,
+  indicesElegidosGuardados,
   MENSAJE_PREGUNTA_CLAVE,
   parsearIndices,
   parsearIndicesOpcional,
@@ -17,22 +18,24 @@ import {
   puntajeDeConjuntos,
 } from './preguntas-banco'
 import {
-  armarEntrega,
+  armarRectificaciones,
   AVISO_CATEGORIAS_GUARDADAS,
   AVISO_CATEGORIAS_IGUALES,
   AVISO_CATEGORIAS_NUEVAS,
-  avisoAlCambiarAcceso,
   categoriasElegibles,
   categoriasParaRendir,
   categoriasValidas,
-  coincidenDatosPostulante,
   DNI_PATTERN,
   esSlugCategoria,
   esTipoExamenGuardado,
-  examenEstaAbierto,
+  faseExamen,
   FUT_PATTERN,
   MENSAJE_CATEGORIAS_BLOQUEADAS,
+  MENSAJE_CATEGORIAS_EN_CURSO,
   MENSAJE_EXAMEN_CERRADO,
+  mensajeObligatorias,
+  motivoSiSeAparta,
+  numerosObligatoriosSinRespuesta,
   MENSAJE_EXAMEN_INCOMPLETO,
   MENSAJE_FUT,
   MENSAJE_SIN_EXAMEN_UNICO,
@@ -42,13 +45,21 @@ import {
   TIPO_EXAMEN_UNICO,
   tiposExamenParaCategorias,
 } from './reglas'
-import { guardarSesionPostulante, leerFutPostulante } from './sesion-postulante'
+import { borrarSesionPostulante, leerFutPostulante } from './sesion-postulante'
 
 type AltaFutInput = {
   fut: string
+  dni: string
   nombre: string
   apellido: string
   categorias: string[]
+}
+
+type CorreccionInput = {
+  respuestas: Record<string, string>
+  aprobado: boolean
+  motivos?: Record<string, string>
+  motivoDecision?: string
 }
 
 type IdentificarInput = {
@@ -102,11 +113,16 @@ export async function crearFut(input: AltaFutInput): Promise<ResultadoAlta> {
   }
 
   const fut = normalizarFut(input.fut)
+  const dni = normalizarDni(input.dni)
   const nombre = input.nombre.trim()
   const apellido = input.apellido.trim()
 
   if (!FUT_PATTERN.test(fut)) {
     return { ok: false, error: MENSAJE_FUT }
+  }
+
+  if (!DNI_PATTERN.test(dni)) {
+    return { ok: false, error: 'El DNI debe tener 7 u 8 números' }
   }
 
   if (nombre.length < 2 || apellido.length < 2) {
@@ -124,6 +140,7 @@ export async function crearFut(input: AltaFutInput): Promise<ResultadoAlta> {
       collection: 'fut',
       data: {
         fut,
+        dni,
         nombre,
         apellido,
         categorias: slugsDeFut(categorias),
@@ -214,9 +231,37 @@ function preguntasConRespuesta(preguntas: Examan['preguntas'], conjuntos: number
       ...(pregunta.imagenUrl ? { imagenUrl: pregunta.imagenUrl } : {}),
       respuesta: elegidos.length > 0 ? elegidos[0] : null,
       respuestasElegidas: elegidos,
+      ...(Array.isArray(pregunta.respuestasOriginales)
+        ? { respuestasOriginales: numerosDeLista(pregunta.respuestasOriginales) }
+        : {}),
       ...(pregunta.categoria ? { categoria: pregunta.categoria } : {}),
       opciones,
     })
+  }
+
+  return actualizadas
+}
+
+function numerosDeLista(valor: readonly number[] | null | undefined) {
+  const numeros: number[] = []
+
+  for (const indice of valor ?? []) {
+    if (Number.isInteger(indice) && indice >= 0) {
+      numeros.push(indice)
+    }
+  }
+
+  return numeros
+}
+
+function preguntasConEntrega(preguntas: Examan['preguntas'], conjuntos: number[][]) {
+  const actualizadas = preguntasConRespuesta(preguntas, conjuntos)
+
+  for (let indice = 0; indice < actualizadas.length; indice += 1) {
+    actualizadas[indice] = {
+      ...actualizadas[indice],
+      respuestasOriginales: [...(conjuntos[indice] ?? [])],
+    }
   }
 
   return actualizadas
@@ -258,78 +303,11 @@ async function cargarExamen(futCodigo: string, tipo: string, examenId: string): 
   return { ok: true, fut, examen }
 }
 
-export async function identificarPostulante(input: IdentificarInput): Promise<ResultadoAlta> {
-  const fut = normalizarFut(input.fut)
-  const dni = normalizarDni(input.dni)
-  const nombre = input.nombre.trim()
-  const apellido = input.apellido.trim()
-
-  if (!FUT_PATTERN.test(fut)) {
-    return { ok: false, error: MENSAJE_FUT }
+export async function identificarPostulante(_input: IdentificarInput): Promise<ResultadoAlta> {
+  return {
+    ok: false,
+    error: 'El instructor verifica los datos y habilita el examen en la tablet.',
   }
-
-  if (!DNI_PATTERN.test(dni)) {
-    return { ok: false, error: 'El DNI debe tener 7 u 8 números' }
-  }
-
-  if (nombre.length < 2 || apellido.length < 2) {
-    return { ok: false, error: 'Nombre y apellido son obligatorios' }
-  }
-
-  const resultado = await basePayload.find({
-    collection: 'fut',
-    where: { fut: { equals: fut } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: true,
-  })
-  const doc = resultado.docs[0]
-
-  if (!doc) {
-    const categorias = await categoriasDelCatalogo(Array.isArray(input.categorias) ? input.categorias : [])
-
-    if (categorias.length === 0) {
-      return { ok: false, error: 'Elegí al menos una categoría' }
-    }
-
-    try {
-      await basePayload.create({
-        collection: 'fut',
-        data: {
-          fut,
-          dni,
-          nombre,
-          apellido,
-          categorias: slugsDeFut(categorias),
-        },
-        overrideAccess: true,
-      })
-    } catch (error) {
-      console.error(error)
-      return { ok: false, error: mensajeDeError(error) }
-    }
-
-    await guardarSesionPostulante(fut)
-
-    return { ok: true, fut }
-  }
-
-  if (!coincidenDatosPostulante(doc, { nombre, apellido, dni })) {
-    return { ok: false, error: 'Los datos no coinciden con el trámite' }
-  }
-
-  if (!doc.dni) {
-    await basePayload.update({
-      collection: 'fut',
-      id: doc.id,
-      data: { dni },
-      overrideAccess: true,
-    })
-  }
-
-  await guardarSesionPostulante(fut)
-
-  return { ok: true, fut }
 }
 
 export async function enviarExamen(
@@ -355,32 +333,40 @@ export async function enviarExamen(
     return { ok: false, error: 'Este examen ya fue enviado' }
   }
 
-  if (!examenEstaAbierto(cargado.examen.abierto)) {
+  if (faseExamen(cargado.examen.fase, cargado.examen.abierto, cargado.examen.estado) !== 'en_curso') {
     return { ok: false, error: MENSAJE_EXAMEN_CERRADO }
   }
 
   try {
     const preguntas = cargado.examen.preguntas ?? []
     const leido = leerRespuestas(preguntas, respuestas, true)
-    const completas = leido.conjuntos.every((elegidos) => elegidos.length > 0)
+    const obligatorias = numerosObligatoriosSinRespuesta(leido.claves, leido.conjuntos)
+    const avisoObligatorias = mensajeObligatorias(obligatorias)
 
-    if (completas) {
-      armarEntrega(leido.primeras, preguntas.length)
+    if (avisoObligatorias) {
+      return { ok: false, error: avisoObligatorias }
     }
+
+    const resultado = puntajeDeConjuntos(leido.conjuntos, leido.correctas)
+    const entrega = preguntasConEntrega(preguntas, leido.conjuntos)
 
     await basePayload.update({
       collection: 'examen',
       id: cargado.examen.id,
       data: {
         estado: 'enviado',
-        puntaje: null,
+        puntaje: resultado.puntaje,
+        puntajeInicial: resultado.puntaje,
+        entregaConservada: true,
         aprobado: false,
         enviadoEn: new Date().toISOString(),
-        preguntas: preguntasConRespuesta(cargado.examen.preguntas ?? [], leido.conjuntos),
+        actividadEn: new Date().toISOString(),
+        preguntas: entrega,
       },
       overrideAccess: true,
     })
 
+    await borrarSesionPostulante()
     revalidarExamen(cargado.fut, tipo)
 
     return { ok: true }
@@ -393,12 +379,67 @@ export async function enviarExamen(
   }
 }
 
-export async function corregirExamen(
+export async function guardarBorrador(
   futCodigo: string,
   tipo: string,
   examenId: string,
   respuestas: Record<string, string>,
-  aprobado: boolean,
+): Promise<ResultadoEnvio> {
+  const cargado = await cargarExamen(futCodigo, tipo, examenId)
+
+  if (!cargado.ok) {
+    return cargado
+  }
+
+  const sesion = await leerFutPostulante()
+
+  if (sesion !== cargado.fut) {
+    return { ok: false, error: 'Esta tablet no tiene el examen habilitado' }
+  }
+
+  if (cargado.examen.estado !== 'pendiente') {
+    return { ok: false, error: 'Este examen ya fue enviado' }
+  }
+
+  const fase = faseExamen(cargado.examen.fase, cargado.examen.abierto, cargado.examen.estado)
+
+  if (fase === 'pausado') {
+    return { ok: false, error: 'El instructor pausó el examen. Las respuestas guardadas se conservan.' }
+  }
+
+  if (fase !== 'en_curso') {
+    return { ok: false, error: MENSAJE_EXAMEN_CERRADO }
+  }
+
+  try {
+    const preguntas = cargado.examen.preguntas ?? []
+    const leido = leerRespuestas(preguntas, respuestas, true)
+
+    await basePayload.update({
+      collection: 'examen',
+      id: cargado.examen.id,
+      data: {
+        actividadEn: new Date().toISOString(),
+        preguntas: preguntasConRespuesta(preguntas, leido.conjuntos),
+      },
+      overrideAccess: true,
+    })
+
+    return { ok: true }
+  } catch (error) {
+    console.error(error)
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo guardar el examen',
+    }
+  }
+}
+
+export async function corregirExamen(
+  futCodigo: string,
+  tipo: string,
+  examenId: string,
+  input: CorreccionInput,
 ): Promise<ResultadoCorreccion> {
   const user = await requireUser()
 
@@ -417,7 +458,7 @@ export async function corregirExamen(
   }
 
   try {
-    const correccion = await guardarCorreccion(cargado.examen, respuestas, aprobado)
+    const correccion = await guardarCorreccion(cargado.examen, input, responsableDe(user))
 
     revalidarExamen(cargado.fut, tipo)
 
@@ -445,14 +486,55 @@ function cubrePreguntas(preguntas: Examan['preguntas'], respuestas: Record<strin
   return true
 }
 
-async function guardarCorreccion(examen: Examan, respuestas: Record<string, string>, aprobado: boolean) {
-  const leido = leerRespuestas(examen.preguntas ?? [], respuestas)
+function responsableDe(user: { id: string | number; email?: string | null }) {
+  return {
+    id: String(user.id),
+    nombre: user.email ?? 'Instructor',
+  }
+}
 
-  if (aprobado && !puedeAprobarConClaves(leido.conjuntos, leido.correctas, leido.claves)) {
+async function guardarCorreccion(
+  examen: Examan,
+  input: CorreccionInput,
+  responsable: { id: string; nombre: string },
+) {
+  const preguntas = examen.preguntas ?? []
+  const leido = leerRespuestas(preguntas, input.respuestas, true)
+  const anteriores: number[][] = []
+  const identificadas: { id: string; numero: number }[] = []
+
+  for (let indice = 0; indice < preguntas.length; indice += 1) {
+    const pregunta = preguntas[indice]
+
+    if (!pregunta.id) {
+      throw new Error('El examen está incompleto')
+    }
+
+    anteriores.push(indicesElegidosGuardados(pregunta))
+    identificadas.push({ id: pregunta.id, numero: indice + 1 })
+  }
+
+  if (input.aprobado && !puedeAprobarConClaves(leido.conjuntos, leido.correctas, leido.claves)) {
     throw new Error(MENSAJE_PREGUNTA_CLAVE)
   }
 
   const resultado = puntajeDeConjuntos(leido.conjuntos, leido.correctas)
+  const motivoDecision = motivoSiSeAparta(resultado.puntaje, input.aprobado, input.motivoDecision ?? '')
+  const cambios = armarRectificaciones(identificadas, anteriores, leido.conjuntos, input.motivos ?? {})
+  const ahora = new Date().toISOString()
+  const historia = Array.isArray(examen.rectificaciones) ? [...examen.rectificaciones] : []
+
+  for (const cambio of cambios) {
+    historia.push({
+      preguntaId: cambio.preguntaId,
+      anteriores: cambio.anteriores,
+      nuevas: cambio.nuevas,
+      motivo: cambio.motivo,
+      responsableId: responsable.id,
+      responsableNombre: responsable.nombre,
+      fecha: ahora,
+    })
+  }
 
   await basePayload.update({
     collection: 'examen',
@@ -460,19 +542,22 @@ async function guardarCorreccion(examen: Examan, respuestas: Record<string, stri
     data: {
       estado: 'corregido',
       puntaje: resultado.puntaje,
-      aprobado,
-      preguntas: preguntasConRespuesta(examen.preguntas ?? [], leido.conjuntos),
+      aprobado: input.aprobado,
+      motivoDecision,
+      corregidoEn: ahora,
+      corregidoPorNombre: responsable.nombre,
+      rectificaciones: historia,
+      preguntas: preguntasConRespuesta(preguntas, leido.conjuntos),
     },
     overrideAccess: true,
   })
 
-  return { puntaje: resultado.puntaje, aprobado }
+  return { puntaje: resultado.puntaje, aprobado: input.aprobado }
 }
 
 export async function corregirExamenDelFut(
   futCodigo: string,
-  respuestas: Record<string, string>,
-  aprobado: boolean,
+  input: CorreccionInput,
 ): Promise<ResultadoCorreccion> {
   const user = await requireUser()
 
@@ -507,11 +592,11 @@ export async function corregirExamenDelFut(
 
   try {
     for (const examen of examenes.docs) {
-      if (examen.estado === 'pendiente' || !cubrePreguntas(examen.preguntas, respuestas)) {
+      if (examen.estado === 'pendiente' || !cubrePreguntas(examen.preguntas, input.respuestas)) {
         continue
       }
 
-      const correccion = await guardarCorreccion(examen, respuestas, aprobado)
+      const correccion = await guardarCorreccion(examen, input, responsableDe(user))
       puntaje = correccion.puntaje
       guardados += 1
       revalidarExamen(fut, examen.tipo)
@@ -528,7 +613,7 @@ export async function corregirExamenDelFut(
     return { ok: false, error: 'El examen todavía no fue enviado' }
   }
 
-  return { ok: true, puntaje, aprobado }
+  return { ok: true, puntaje, aprobado: input.aprobado }
 }
 
 type ResultadoAviso = { ok: true; aviso: string } | { ok: false; error: string }
@@ -749,8 +834,10 @@ export async function actualizarCategoriasDelFut(input: {
     return { ok: false, error: MENSAJE_SIN_EXAMEN_UNICO }
   }
 
-  if (unico && !puedeEditarCategorias(unico.estado)) {
-    return { ok: false, error: MENSAJE_CATEGORIAS_BLOQUEADAS }
+  if (unico && !puedeEditarCategorias(unico.estado, unico.fase)) {
+    const empezo = unico.fase === 'en_curso' || unico.fase === 'pausado'
+
+    return { ok: false, error: empezo ? MENSAJE_CATEGORIAS_EN_CURSO : MENSAJE_CATEGORIAS_BLOQUEADAS }
   }
 
   if (unico && mismasCategorias(anteriores, categorias)) {
@@ -963,7 +1050,8 @@ export async function agregarCategoriasFaltantes(input: {
           fut: doc.id,
           tipo: examen.tipo,
           estado: 'pendiente',
-          abierto: true,
+          fase: 'preparado',
+          abierto: false,
           aprobado: false,
           preguntas: examen.preguntas,
         },
@@ -1000,82 +1088,18 @@ export async function agregarCategoriasFaltantes(input: {
   return { ok: true, aviso: AVISO_CATEGORIA_FALTANTE }
 }
 
-export async function definirAccesoExamen(futCodigo: string, abierto: boolean): Promise<ResultadoAviso> {
-  const quedaAbierto = abierto === true
+export async function definirAccesoExamen(
+  _futCodigo: string,
+  _abierto: boolean,
+): Promise<ResultadoAviso> {
   const user = await requireUser()
 
   if (!user) {
     return { ok: false, error: 'Tenés que iniciar sesión' }
   }
 
-  const fut = normalizarFut(futCodigo)
-
-  if (!FUT_PATTERN.test(fut)) {
-    return { ok: false, error: MENSAJE_FUT }
+  return {
+    ok: false,
+    error: 'Habilitá el examen desde el trámite, después de verificar el DNI y elegir la tablet.',
   }
-
-  const tramites = await basePayload.find({
-    collection: 'fut',
-    where: { fut: { equals: fut } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: true,
-  })
-  const doc = tramites.docs[0]
-
-  if (!doc) {
-    return { ok: false, error: 'No existe ese FUT' }
-  }
-
-  const examenes = await basePayload.find({
-    collection: 'examen',
-    where: { fut: { equals: doc.id } },
-    limit: 20,
-    depth: 0,
-    overrideAccess: true,
-  })
-
-  if (examenes.docs.length === 0) {
-    return { ok: false, error: 'Este FUT todavía no tiene examen.' }
-  }
-
-  const unico = examenUnicoGuardado(examenes.docs)
-  const referencia = unico ?? examenes.docs[0]
-  const previos: { id: string; abierto: boolean }[] = []
-
-  for (const examen of examenes.docs) {
-    previos.push({ id: examen.id, abierto: examenEstaAbierto(examen.abierto) })
-  }
-
-  try {
-    for (const examen of examenes.docs) {
-      await basePayload.update({
-        collection: 'examen',
-        id: examen.id,
-        data: { abierto: quedaAbierto },
-        overrideAccess: true,
-      })
-    }
-  } catch (error) {
-    console.error(error)
-
-    for (const previo of previos) {
-      try {
-        await basePayload.update({
-          collection: 'examen',
-          id: previo.id,
-          data: { abierto: previo.abierto },
-          overrideAccess: true,
-        })
-      } catch (restoreError) {
-        console.error(restoreError)
-      }
-    }
-
-    return { ok: false, error: 'No se pudo cambiar el acceso al examen.' }
-  }
-
-  revalidarExamen(fut, referencia.tipo)
-
-  return { ok: true, aviso: avisoAlCambiarAcceso(quedaAbierto, referencia.estado) }
 }

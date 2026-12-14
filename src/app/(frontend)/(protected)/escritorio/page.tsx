@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { listarCategoriasCon } from '@/exams/categorias-examen'
-import { buscarFut, listarExamenesPresentados } from '@/exams/consultas'
+import { buscarFut, listarExamenesPresentados, listarSesionesDeExamen } from '@/exams/consultas'
 import { hrefPaginaEscritorio, numeroPagina } from '@/exams/presentados'
 import { categoriasElegibles, nombresDeCategorias, normalizarFut } from '@/exams/reglas'
 import { basePayload } from '@/web/libs/payload/server'
@@ -44,6 +44,7 @@ export default async function Page({
       totalPaginas={listado.totalPaginas}
       elegibles={categoriasElegibles(catalogo)}
       nombres={nombresDeCategorias(catalogo)}
+      sesiones={await listarSesionesDeExamen()}
     />
   )
 }

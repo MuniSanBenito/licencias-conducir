@@ -102,7 +102,7 @@ function FormularioCategorias({
           <h3 className="text-lg font-bold">Categorías del examen</h3>
           <p className="mt-2">
             {hayExamen
-              ? 'Marcá todo lo que tiene que rendir. General se incluye solo. Si la persona ya empezó y todavía no envió, al guardar tiene que recargar o volver a identificarse. Lo que no envió se pierde.'
+              ? 'Marcá todo lo que tiene que rendir. General se incluye solo. Cuando la persona toca Comenzar, las preguntas quedan fijas.'
               : 'Marcá todo lo que tiene que rendir. Al guardar se arma el examen, con esas preguntas y las generales.'}
           </p>
         </header>

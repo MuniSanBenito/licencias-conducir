@@ -1,10 +1,11 @@
 import Link from 'next/link'
-import { AccesoExamen } from '../organisms/acceso-examen'
 import { AgregarCategoriaFaltante } from '../organisms/agregar-categoria-faltante'
+import { ControlExamen } from '../organisms/control-examen'
 import { EditarCategoriasExamen } from '../organisms/editar-categorias-examen'
 import { ListaExamenes } from '../organisms/lista-examenes'
 import {
   MENSAJE_CATEGORIAS_BLOQUEADAS,
+  MENSAJE_CATEGORIAS_EN_CURSO,
   MENSAJE_SIN_EXAMEN_UNICO,
   puedeEditarCategorias,
   TIPO_EXAMEN_UNICO,
@@ -36,8 +37,9 @@ function motivoCategorias(fut: FutVista) {
     return null
   }
 
-  if (!puedeEditarCategorias(unico.estado)) {
-    return MENSAJE_CATEGORIAS_BLOQUEADAS
+  if (!puedeEditarCategorias(unico.estado, unico.fase)) {
+    const enCurso = unico.estado === 'pendiente' && (unico.fase === 'en_curso' || unico.fase === 'pausado')
+    return enCurso ? MENSAJE_CATEGORIAS_EN_CURSO : MENSAJE_CATEGORIAS_BLOQUEADAS
   }
 
   return null
@@ -58,7 +60,8 @@ export function DetalleFutPage({ fut, catalogo }: { fut: FutVista; catalogo: Cat
             {fut.fut}
           </h2>
           <p>
-            {fut.apellido}, {fut.nombre} · {etiquetasCategorias(fut.categorias, nombres)}
+            {fut.apellido}, {fut.nombre}
+            {fut.dni ? ` · DNI ${fut.dni}` : ' · Sin DNI'} · {etiquetasCategorias(fut.categorias, nombres)}
           </p>
         </section>
         <Link className="btn btn-ghost" href="/escritorio">
@@ -66,17 +69,26 @@ export function DetalleFutPage({ fut, catalogo }: { fut: FutVista; catalogo: Cat
         </Link>
       </header>
 
-      {unico ? (
-        <AccesoExamen
-          key={`${unico.abierto}-${unico.estado}`}
-          fut={fut.fut}
-          abierto={unico.abierto}
-          estado={unico.estado}
-        />
-      ) : null}
+      {fut.examenes
+        .filter((examen) => examen.estado === 'pendiente')
+        .map((examen) => (
+          <ControlExamen
+            key={`${examen.id}-${examen.fase}-${examen.actividadEn ?? ''}`}
+            fut={fut.fut}
+            examenId={examen.id}
+            tipo={examen.tipo}
+            fase={examen.fase}
+            dni={fut.dni}
+            puesto={examen.puesto}
+            respondidas={examen.respondidas}
+            total={examen.total}
+            actividadEn={examen.actividadEn}
+            nombres={nombres}
+          />
+        ))}
 
       <EditarCategoriasExamen
-        key={fut.categorias.join('-')}
+        key={`editar-${fut.categorias.join('-')}`}
         fut={fut.fut}
         categorias={fut.categorias}
         motivo={motivo}
@@ -84,9 +96,9 @@ export function DetalleFutPage({ fut, catalogo }: { fut: FutVista; catalogo: Cat
         catalogo={catalogo}
       />
 
-      {unico && !puedeEditarCategorias(unico.estado) ? (
+      {unico && unico.estado !== 'pendiente' ? (
         <AgregarCategoriaFaltante
-          key={fut.categorias.join('-')}
+          key={`faltante-${fut.categorias.join('-')}`}
           fut={fut.fut}
           categorias={fut.categorias}
           elegibles={elegibles}

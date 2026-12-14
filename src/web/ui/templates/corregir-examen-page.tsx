@@ -59,12 +59,17 @@ export function CorregirExamenPage({
             />
           ) : null}
           <p className="text-sm opacity-70">
-            La clave marca la opción correcta. Podés cambiar las respuestas. El aprobado o desaprobado lo definís vos.
+            La entrega queda aparte de la corrección. Podés cambiar cualquier respuesta, también una clave, y el sistema
+            recalcula la nota. Si te apartás del 80 %, escribí el motivo.
           </p>
           <CorregirExamenForm
             fut={examen.fut}
             preguntas={examen.preguntas}
             decision={examen.mixto ? null : decision}
+            entregaConservada={examen.entregaConservada}
+            puntajeInicial={examen.puntajeInicial}
+            motivoDecision={examen.motivoDecision}
+            rectificaciones={examen.rectificaciones}
             nombres={nombres}
           />
         </>

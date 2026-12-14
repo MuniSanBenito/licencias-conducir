@@ -1,10 +1,10 @@
 'use client'
 
 import { corregirExamenDelFut } from '@/exams/acciones'
-import { indicesDeSeleccion, MENSAJE_PREGUNTA_CLAVE, mismosIndices, normalizarSeleccion } from '@/exams/preguntas-banco'
+import { indicesDeSeleccion, MENSAJE_PREGUNTA_CLAVE, mismosIndices, normalizarSeleccion, puntajeDeConjuntos } from '@/exams/preguntas-banco'
 import { seccionesPorCategoria } from '@/exams/presentados'
-import { etiquetaTipo } from '@/exams/reglas'
-import type { PreguntaCorreccion } from '@/exams/tipos'
+import { etiquetaTipo, MOTIVO_MINIMO, PUNTAJE_MINIMO_APROBACION, recomendadoPorNota } from '@/exams/reglas'
+import type { PreguntaCorreccion, RectificacionVista } from '@/exams/tipos'
 import { IconLoader2 } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -13,13 +13,19 @@ import { toast } from 'sonner'
 
 type CorregirValues = {
   respuestas: Record<string, string | string[]>
+  motivos: Record<string, string>
   aprobado: 'si' | 'no'
+  motivoDecision: string
 }
 
 type CorregirExamenFormProps = {
   fut: string
   preguntas: PreguntaCorreccion[]
   decision: boolean | null
+  entregaConservada: boolean
+  puntajeInicial: number | null
+  motivoDecision: string | null
+  rectificaciones: RectificacionVista[]
   nombres?: Readonly<Record<string, string>>
 }
 
@@ -49,6 +55,25 @@ function respuestasIniciales(preguntas: PreguntaCorreccion[]) {
   return respuestas
 }
 
+function puntajeActual(
+  preguntas: readonly PreguntaCorreccion[],
+  respuestas: Record<string, string | string[]> | undefined,
+) {
+  if (preguntas.length === 0) {
+    return null
+  }
+
+  const elegidas: number[][] = []
+  const correctas: number[][] = []
+
+  for (const pregunta of preguntas) {
+    elegidas.push(indicesDeSeleccion(respuestas?.[pregunta.id]))
+    correctas.push(pregunta.indicesCorrectas)
+  }
+
+  return puntajeDeConjuntos(elegidas, correctas).puntaje
+}
+
 function hayClaveMal(preguntas: readonly PreguntaCorreccion[], respuestas: Record<string, string | string[]>) {
   for (const pregunta of preguntas) {
     if (!pregunta.clave) {
@@ -63,9 +88,19 @@ function hayClaveMal(preguntas: readonly PreguntaCorreccion[], respuestas: Recor
   return false
 }
 
-export function CorregirExamenForm({ fut, preguntas, decision, nombres }: CorregirExamenFormProps) {
+export function CorregirExamenForm({
+  fut,
+  preguntas,
+  decision,
+  entregaConservada,
+  puntajeInicial,
+  motivoDecision,
+  rectificaciones,
+  nombres,
+}: CorregirExamenFormProps) {
   const router = useRouter()
   const [guardando, setGuardando] = useState(false)
+  const iniciales = respuestasIniciales(preguntas)
   const {
     register,
     handleSubmit,
@@ -73,7 +108,9 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
     formState: { errors },
   } = useForm<CorregirValues>({
     defaultValues: {
-      respuestas: respuestasIniciales(preguntas),
+      respuestas: iniciales,
+      motivos: {},
+      motivoDecision: motivoDecision ?? '',
       ...(decision === null ? {} : { aprobado: decision ? ('si' as const) : ('no' as const) }),
     },
   })
@@ -85,20 +122,39 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
     }
 
     const normalizadas: Record<string, string> = {}
+    const motivos: Record<string, string> = {}
 
     for (const pregunta of preguntas) {
       const texto = normalizarSeleccion(data.respuestas[pregunta.id])
-
-      if (!texto) {
-        toast.error('Elegí una opción en cada pregunta')
-        return
-      }
-
       normalizadas[pregunta.id] = texto
+
+      if (texto !== normalizarSeleccion(iniciales[pregunta.id])) {
+        const motivo = (data.motivos?.[pregunta.id] ?? '').trim()
+
+        if (motivo.length < MOTIVO_MINIMO) {
+          toast.error(`Escribí por qué corregís la pregunta ${preguntas.indexOf(pregunta) + 1}`)
+          return
+        }
+
+        motivos[pregunta.id] = motivo
+      }
+    }
+
+    const nota = puntajeActual(preguntas, data.respuestas)
+    const aprobado = data.aprobado === 'si'
+
+    if (nota !== null && aprobado !== recomendadoPorNota(nota) && data.motivoDecision.trim().length < MOTIVO_MINIMO) {
+      toast.error('Si te apartás del 80 %, escribí el motivo de la decisión.')
+      return
     }
 
     setGuardando(true)
-    const result = await corregirExamenDelFut(fut, normalizadas, data.aprobado === 'si')
+    const result = await corregirExamenDelFut(fut, {
+      respuestas: normalizadas,
+      aprobado,
+      motivos,
+      motivoDecision: data.motivoDecision,
+    })
     setGuardando(false)
 
     if (!result.ok) {
@@ -112,7 +168,10 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
   })
 
   const respuestasActuales = watch('respuestas')
+  const decisionActual = watch('aprobado')
   const claveMal = hayClaveMal(preguntas, respuestasActuales ?? {})
+  const nota = puntajeActual(preguntas, respuestasActuales)
+  const seAparta = nota !== null && decisionActual !== undefined && (decisionActual === 'si') !== recomendadoPorNota(nota)
 
   return (
     <form className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]" onSubmit={onSubmit} aria-label="Corregir examen">
@@ -150,11 +209,12 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
                     value={String(opcionIndice)}
                     className={pregunta.varias ? 'checkbox checkbox-neutral' : 'radio'}
                     aria-invalid={error ? true : undefined}
-                    {...register(`respuestas.${pregunta.id}`, {
-                      validate: (valor) => normalizarSeleccion(valor).length > 0 || 'Elegí una opción',
-                    })}
+                    {...register(`respuestas.${pregunta.id}`)}
                   />
                   {opcion}
+                  {pregunta.respuestasOriginales?.includes(opcionIndice) ? (
+                    <strong className="badge badge-ghost badge-sm">Entrega</strong>
+                  ) : null}
                   {pregunta.indicesCorrectas.includes(opcionIndice) && (
                     <strong className="badge badge-outline badge-sm">Correcta</strong>
                   )}
@@ -166,6 +226,16 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
                 {error.message}
               </p>
             )}
+            {normalizarSeleccion(respuestasActuales?.[pregunta.id]) !== normalizarSeleccion(iniciales[pregunta.id]) ? (
+              <label className="mt-3 flex flex-col gap-2" htmlFor={`motivo-${pregunta.id}`}>
+                Motivo de la corrección
+                <textarea
+                  id={`motivo-${pregunta.id}`}
+                  className="textarea textarea-bordered w-full"
+                  {...register(`motivos.${pregunta.id}`)}
+                />
+              </label>
+            ) : null}
           </fieldset>
         )
           })}
@@ -176,6 +246,33 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
       <aside className="xl:sticky xl:top-8">
       <section className="card card-border bg-base-100">
       <section className="card-body">
+      <section className="flex flex-col gap-2" aria-label="Notas">
+        <p>
+          {entregaConservada && puntajeInicial !== null
+            ? `Nota de la entrega: ${puntajeInicial}%`
+            : 'La entrega original no quedó registrada.'}
+        </p>
+        <p>{nota === null ? 'Sin nota' : `Nota con la corrección: ${nota}%`}</p>
+        <p>
+          {nota === null
+            ? 'El 80 % es orientativo.'
+            : recomendadoPorNota(nota)
+              ? `Con ${PUNTAJE_MINIMO_APROBACION}% o más, la recomendación es aprobar.`
+              : `Por debajo del ${PUNTAJE_MINIMO_APROBACION}%, la recomendación es desaprobar.`}
+        </p>
+      </section>
+      {rectificaciones.length > 0 ? (
+        <section aria-label="Correcciones anteriores">
+          <h3 className="font-semibold">Correcciones anteriores</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {rectificaciones.map((cambio, indice) => (
+              <li key={`${cambio.preguntaId}-${cambio.fecha}-${indice}`} className="text-sm leading-relaxed">
+                {cambio.responsableNombre}: {cambio.motivo}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <fieldset className="fieldset">
         <legend className="fieldset-legend">Resultado</legend>
         <label className="flex items-center gap-3">
@@ -196,6 +293,12 @@ export function CorregirExamenForm({ fut, preguntas, decision, nombres }: Correg
             {errors.aprobado.message}
           </p>
         )}
+        {seAparta ? (
+          <label className="mt-3 flex flex-col gap-2" htmlFor="motivo-decision">
+            Motivo de la decisión
+            <textarea id="motivo-decision" className="textarea textarea-bordered w-full" {...register('motivoDecision')} />
+          </label>
+        ) : null}
       </fieldset>
 
       <button type="submit" className="btn btn-primary w-full" disabled={guardando}>

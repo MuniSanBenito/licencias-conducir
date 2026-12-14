@@ -16,6 +16,11 @@ const pendiente: ExamenVista = {
   puntaje: null,
   aprobado: false,
   abierto: true,
+  fase: 'en_curso',
+  puesto: null,
+  respondidas: 0,
+  total: 1,
+  actividadEn: null,
 }
 
 function examenPendiente(): ExamenCorreccion {
@@ -27,7 +32,12 @@ function examenPendiente(): ExamenCorreccion {
     puntaje: null,
     aprobado: false,
     abierto: true,
+    fase: 'en_curso',
     mixto: false,
+    entregaConservada: false,
+    puntajeInicial: null,
+    motivoDecision: null,
+    rectificaciones: [],
     preguntas: [
       {
         id: 'pregunta-1',
@@ -41,6 +51,9 @@ function examenPendiente(): ExamenCorreccion {
         clave: false,
         varias: false,
         imagenUrl: null,
+        obligatoria: false,
+        seleccion: '',
+        respuestasOriginales: null,
       },
     ],
   }

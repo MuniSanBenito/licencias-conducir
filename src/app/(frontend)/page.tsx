@@ -1,15 +1,27 @@
 import type { Metadata } from 'next'
-import { listarCategoriasCon } from '@/exams/categorias-examen'
-import { categoriasElegibles } from '@/exams/reglas'
-import { basePayload } from '@/web/libs/payload/server'
-import { IdentificarPostulantePage } from '@/web/ui/templates/identificar-postulante-page'
+import { estadoTablet } from '@/exams/sesion-examen'
+import { EsperaTablet } from '@/web/ui/organisms/espera-tablet'
+import { PortalPostulante } from '@/web/ui/templates/portal-postulante'
 
 export const metadata: Metadata = {
   title: 'Examen teórico',
 }
 
-export default async function Page() {
-  const catalogo = await listarCategoriasCon(basePayload)
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ enviado?: string }>
+}) {
+  const { enviado } = await searchParams
+  const estado = await estadoTablet()
 
-  return <IdentificarPostulantePage elegibles={categoriasElegibles(catalogo)} />
+  return (
+    <PortalPostulante>
+      <EsperaTablet
+        nombreInicial={estado.puesto ? estado.nombre : null}
+        examenInicial={estado.puesto ? estado.examen : null}
+        enviado={enviado === '1'}
+      />
+    </PortalPostulante>
+  )
 }

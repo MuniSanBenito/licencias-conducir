@@ -1,3 +1,5 @@
+import { mismosIndices } from './preguntas-banco'
+
 export const CATEGORIAS_LICENCIA = ['motos', 'autos', 'otros'] as const
 
 export type CategoriaLicencia = (typeof CATEGORIAS_LICENCIA)[number]
@@ -11,6 +13,30 @@ export const TIPO_EXAMEN_UNICO = 'unico' as const
 export type TipoExamenGuardado = TipoExamen | typeof TIPO_EXAMEN_UNICO
 
 export const PUNTAJE_MINIMO_APROBACION = 80
+
+export const FASES_EXAMEN = ['preparado', 'habilitado', 'en_curso', 'pausado'] as const
+
+export type FaseExamen = (typeof FASES_EXAMEN)[number]
+
+export const ETIQUETA_FASE: Record<FaseExamen, string> = {
+  preparado: 'Preparado',
+  habilitado: 'Habilitado',
+  en_curso: 'En curso',
+  pausado: 'Pausado',
+}
+
+export const MENSAJE_DECISION_APARTADA = 'Si te apartás del 80 %, escribí el motivo de la decisión.'
+
+export const MENSAJE_CATEGORIAS_EN_CURSO = 'El examen ya empezó. Las categorías no se pueden cambiar.'
+
+export const MOTIVO_MINIMO = 8
+
+export type RectificacionPlan = {
+  preguntaId: string
+  anteriores: number[]
+  nuevas: number[]
+  motivo: string
+}
 
 export const FUT_PATTERN = /^\d{1,15}$/
 
@@ -445,12 +471,148 @@ export function examenEstaAbierto(abierto: boolean | null | undefined) {
   return abierto !== false
 }
 
-export function puedeRendirExamen(estado: string, abierto: boolean | null | undefined) {
-  return examenEstaAbierto(abierto) && estadoExamen(estado) === 'pendiente'
+export function esFaseExamen(value: string | null | undefined): value is FaseExamen {
+  return FASES_EXAMEN.some((fase) => fase === value)
 }
 
-export function puedeEditarCategorias(estado: string) {
-  return estadoExamen(estado) === 'pendiente'
+export function faseExamen(
+  fase: string | null | undefined,
+  abierto: boolean | null | undefined,
+  estado: string,
+): FaseExamen {
+  if (esFaseExamen(fase)) {
+    return fase
+  }
+
+  if (estadoExamen(estado) !== 'pendiente') {
+    return 'preparado'
+  }
+
+  return examenEstaAbierto(abierto) ? 'en_curso' : 'preparado'
+}
+
+export function puedeRendirExamen(
+  estado: string,
+  abierto: boolean | null | undefined,
+  fase?: string | null,
+) {
+  if (estadoExamen(estado) !== 'pendiente') {
+    return false
+  }
+
+  if (fase === 'preparado' || fase === 'habilitado' || fase === 'pausado') {
+    return false
+  }
+
+  if (fase === 'en_curso') {
+    return true
+  }
+
+  return examenEstaAbierto(abierto)
+}
+
+export function puedeEditarCategorias(estado: string, fase?: string | null) {
+  if (estadoExamen(estado) !== 'pendiente') {
+    return false
+  }
+
+  return fase !== 'en_curso' && fase !== 'pausado'
+}
+
+export function identidadParcial(persona: { nombre: string; apellido: string; dni?: string | null }) {
+  const nombre = persona.nombre.trim().split(' ')[0] ?? ''
+  const inicial = persona.apellido.trim().charAt(0).toLocaleUpperCase('es-AR')
+  const dni = (persona.dni ?? '').replace(/\D/g, '')
+  const cola = dni.length >= 3 ? ` · DNI ···${dni.slice(-3)}` : ''
+
+  return `${nombre} ${inicial}.${cola}`
+}
+
+export function numerosObligatoriosSinRespuesta(
+  claves: readonly boolean[],
+  elegidas: readonly (readonly number[])[],
+) {
+  const numeros: number[] = []
+
+  for (let indice = 0; indice < claves.length; indice += 1) {
+    if (claves[indice] && (elegidas[indice]?.length ?? 0) === 0) {
+      numeros.push(indice + 1)
+    }
+  }
+
+  return numeros
+}
+
+export function mensajeObligatorias(numeros: readonly number[]) {
+  if (numeros.length === 0) {
+    return null
+  }
+
+  return `Faltan preguntas obligatorias: ${numeros.join(', ')}. Respondelas para enviar el examen.`
+}
+
+export function recomendadoPorNota(puntaje: number) {
+  return puntaje >= PUNTAJE_MINIMO_APROBACION
+}
+
+export function motivoSiSeAparta(puntaje: number, aprobado: boolean, motivo: string) {
+  const texto = motivo.trim()
+
+  if (aprobado === recomendadoPorNota(puntaje)) {
+    return texto
+  }
+
+  if (texto.length < MOTIVO_MINIMO) {
+    throw new Error(MENSAJE_DECISION_APARTADA)
+  }
+
+  return texto
+}
+
+export function copiaDeEntrega(elegidas: readonly (readonly number[])[]) {
+  const copia: number[][] = []
+
+  for (const indices of elegidas) {
+    copia.push([...indices])
+  }
+
+  return copia
+}
+
+export function armarRectificaciones(
+  preguntas: readonly { id: string; numero: number }[],
+  anteriores: readonly (readonly number[])[],
+  nuevas: readonly (readonly number[])[],
+  motivos: Readonly<Record<string, string>>,
+): RectificacionPlan[] {
+  if (preguntas.length !== anteriores.length || preguntas.length !== nuevas.length) {
+    throw new Error('La cantidad de respuestas no coincide con el examen')
+  }
+
+  const cambios: RectificacionPlan[] = []
+
+  for (let indice = 0; indice < preguntas.length; indice += 1) {
+    const pregunta = preguntas[indice]
+
+    if (mismosIndices(anteriores[indice] ?? [], nuevas[indice] ?? [])) {
+      continue
+    }
+
+    const motivo = (motivos[pregunta.id] ?? '').trim()
+
+    if (motivo.length < MOTIVO_MINIMO) {
+      throw new Error(`Escribí por qué corregís la pregunta ${pregunta.numero}`)
+    }
+
+    cambios.push({
+      preguntaId: pregunta.id,
+      anteriores: [...(anteriores[indice] ?? [])],
+      nuevas: [...(nuevas[indice] ?? [])],
+      motivo,
+    })
+  }
+
+  return cambios
 }
 
 export function avisoAlCambiarAcceso(abierto: boolean, estado: string) {

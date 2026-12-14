@@ -1,6 +1,6 @@
 'use client'
 
-import { enviarExamen } from '@/exams/acciones'
+import { enviarExamen, guardarBorrador } from '@/exams/acciones'
 import { normalizarSeleccion } from '@/exams/preguntas-banco'
 import { seccionesPorCategoria } from '@/exams/presentados'
 import { etiquetaTipo } from '@/exams/reglas'
@@ -28,6 +28,37 @@ type PreguntaPendiente = {
   id: string
   numero: number
   enunciado: string
+  obligatoria: boolean
+}
+
+type EstadoGuardado = 'guardando' | 'guardado' | 'sin-conexion' | null
+
+function respuestasIniciales(preguntas: readonly PreguntaVisible[]) {
+  const respuestas: Record<string, string | string[]> = {}
+
+  for (const pregunta of preguntas) {
+    if (!pregunta.seleccion) {
+      continue
+    }
+
+    const partes = pregunta.seleccion.split(',')
+    respuestas[pregunta.id] = pregunta.varias ? partes : partes[0]
+  }
+
+  return respuestas
+}
+
+function normalizadasDe(
+  preguntas: readonly { id: string }[],
+  respuestas: Record<string, string | string[]> | undefined,
+) {
+  const normalizadas: Record<string, string> = {}
+
+  for (const pregunta of preguntas) {
+    normalizadas[pregunta.id] = normalizarSeleccion(respuestas?.[pregunta.id])
+  }
+
+  return normalizadas
 }
 
 function letraOpcion(indice: number) {
@@ -49,16 +80,36 @@ function contarRespondidas(
   return respondidas
 }
 
-function textoFaltantes(faltan: number) {
+function textoFaltantes(faltan: number, hayObligatoria: boolean) {
   if (faltan === 0) {
     return 'Todas las preguntas tienen respuesta.'
   }
 
-  if (faltan === 1) {
-    return 'Falta 1 pregunta. Podés enviarlo igual.'
+  if (hayObligatoria) {
+    return 'Hay preguntas obligatorias sin responder. Esas no se pueden dejar en blanco.'
   }
 
-  return `Faltan ${faltan} preguntas. Podés enviarlo igual.`
+  if (faltan === 1) {
+    return 'Falta 1 pregunta. Podés enviarlo igual y cuenta como no acertada.'
+  }
+
+  return `Faltan ${faltan} preguntas. Podés enviarlo igual y cuentan como no acertadas.`
+}
+
+function textoGuardado(estado: EstadoGuardado) {
+  if (estado === 'guardando') {
+    return 'Guardando'
+  }
+
+  if (estado === 'guardado') {
+    return 'Guardado'
+  }
+
+  if (estado === 'sin-conexion') {
+    return 'Sin conexión'
+  }
+
+  return 'Las respuestas se guardan solas.'
 }
 
 function preguntasPendientes(
@@ -75,6 +126,7 @@ function preguntasPendientes(
         id: pregunta.id,
         numero: indice + 1,
         enunciado: pregunta.enunciado,
+        obligatoria: pregunta.obligatoria,
       })
     }
   }
@@ -87,17 +139,19 @@ function textoAviso(cantidad: number) {
     return 'Quedó una pregunta sin responder. Si enviás el examen ahora, esa pregunta queda sin respuesta.'
   }
 
-  return `Quedaron ${cantidad} preguntas sin responder. Si enviás el examen ahora, esas preguntas quedan sin respuesta.`
+  return `Quedaron ${cantidad} preguntas sin responder. Si enviás el examen ahora, esas preguntas quedan sin respuesta y cuentan como no acertadas.`
 }
 
 function AvisoPreguntasPendientes({
   pendientes,
   guardando,
+  permiteEnviar,
   onVolver,
   onEnviar,
 }: {
   pendientes: PreguntaPendiente[]
   guardando: boolean
+  permiteEnviar: boolean
   onVolver: () => void
   onEnviar: () => void
 }) {
@@ -135,7 +189,11 @@ function AvisoPreguntasPendientes({
         <h2 id="faltantes-titulo" className="text-lg font-bold">
           {pendientes.length === 1 ? 'Falta una pregunta por responder' : 'Faltan preguntas por responder'}
         </h2>
-        <p className="py-4 leading-relaxed">{textoAviso(pendientes.length)}</p>
+        <p className="py-4 leading-relaxed">
+          {permiteEnviar
+            ? textoAviso(pendientes.length)
+            : 'Estas preguntas son obligatorias. Respondelas para poder enviar el examen.'}
+        </p>
         <ul className="flex max-h-64 flex-col gap-3 overflow-y-auto" aria-label="Preguntas sin responder">
           {pendientes.map((pregunta) => (
             <li key={pregunta.id} className="leading-relaxed">
@@ -147,10 +205,12 @@ function AvisoPreguntasPendientes({
           <button type="button" className="btn" onClick={onVolver} disabled={guardando}>
             Volver al examen
           </button>
-          <button type="button" className="btn btn-primary" onClick={onEnviar} disabled={guardando}>
-            {guardando && <IconLoader2 size={18} className="animate-spin" aria-hidden="true" />}
-            Enviar de todos modos
-          </button>
+          {permiteEnviar ? (
+            <button type="button" className="btn btn-primary" onClick={onEnviar} disabled={guardando}>
+              {guardando && <IconLoader2 size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              Enviar de todos modos
+            </button>
+          ) : null}
         </section>
       </section>
       <form method="dialog" className="modal-backdrop">
@@ -165,55 +225,108 @@ function AvisoPreguntasPendientes({
 export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: RendirExamenFormProps) {
   const router = useRouter()
   const [guardando, setGuardando] = useState(false)
+  const [estadoGuardado, setEstadoGuardado] = useState<EstadoGuardado>(null)
+  const [permiteEnviar, setPermiteEnviar] = useState(true)
   const [revisar, setRevisar] = useState(false)
   const [pendientes, setPendientes] = useState<PreguntaPendiente[] | null>(null)
+  const guardadoRef = useRef<string | null>(null)
+  const enviandoRef = useRef(false)
   const {
     register,
     handleSubmit,
     watch,
   } = useForm<RendirValues>({
-    defaultValues: { respuestas: {} },
+    defaultValues: { respuestas: respuestasIniciales(preguntas) },
   })
   const respuestas = watch('respuestas')
+  const respuestasRef = useRef(respuestas)
+  respuestasRef.current = respuestas
   const respondidas = contarRespondidas(preguntas, respuestas)
   const total = preguntas.length
   const faltan = total - respondidas
+  const faltantesActuales = preguntasPendientes(preguntas, respuestas)
+  const hayObligatoria = faltantesActuales.some((pregunta) => pregunta.obligatoria)
+  const serial = JSON.stringify(respuestas ?? {})
+
+  useEffect(() => {
+    if (serial === '{}') {
+      return
+    }
+
+    if (guardadoRef.current === null) {
+      guardadoRef.current = serial
+      return
+    }
+
+    if (guardadoRef.current === serial || enviandoRef.current) {
+      return
+    }
+
+    const timer = window.setTimeout(async () => {
+      guardadoRef.current = serial
+      setEstadoGuardado('guardando')
+
+      try {
+        const result = await guardarBorrador(fut, tipo, examenId, normalizadasDe(preguntas, respuestasRef.current))
+
+        if (!result.ok) {
+          setEstadoGuardado('sin-conexion')
+          toast.error(result.error)
+
+          if (result.error.includes('pausó')) {
+            router.refresh()
+          }
+
+          return
+        }
+
+        setEstadoGuardado('guardado')
+      } catch {
+        setEstadoGuardado('sin-conexion')
+      }
+    }, 700)
+
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [serial, fut, tipo, examenId, preguntas, router])
 
   const enviar = async (normalizadas: Record<string, string>) => {
+    enviandoRef.current = true
     setGuardando(true)
     const result = await enviarExamen(fut, tipo, examenId, normalizadas)
     setGuardando(false)
 
     if (!result.ok) {
+      enviandoRef.current = false
       toast.error(result.error)
       return
     }
 
     setPendientes(null)
-    toast.success('Examen enviado. Lo corrige el evaluador.')
+    router.push('/?enviado=1')
     router.refresh()
   }
 
   const onSubmit = handleSubmit(async (data) => {
-    const normalizadas: Record<string, string> = {}
-
-    for (const pregunta of preguntas) {
-      const texto = normalizarSeleccion(data.respuestas[pregunta.id])
-
-      if (texto) {
-        normalizadas[pregunta.id] = texto
-      }
-    }
-
     const faltantes = preguntasPendientes(preguntas, data.respuestas)
+    const obligatorias = faltantes.filter((pregunta) => pregunta.obligatoria)
+
+    if (obligatorias.length > 0) {
+      setRevisar(true)
+      setPermiteEnviar(false)
+      setPendientes(obligatorias)
+      return
+    }
 
     if (faltantes.length > 0) {
       setRevisar(true)
+      setPermiteEnviar(true)
       setPendientes(faltantes)
       return
     }
 
-    await enviar(normalizadas)
+    await enviar(normalizadasDe(preguntas, data.respuestas))
   })
 
   const volverAlExamen = () => {
@@ -225,7 +338,11 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
       return
     }
 
-    document.getElementById(`pregunta-${primera.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(`pregunta-${primera.id}`)?.scrollIntoView({
+      behavior: reduce ? 'auto' : 'smooth',
+      block: 'center',
+    })
   }
 
   return (
@@ -248,7 +365,7 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
                 disabled={guardando || total === 0}
                 aria-describedby="avance-examen"
               >
-                {guardando && <IconLoader2 size={18} className="animate-spin" aria-hidden="true" />}
+                {guardando && <IconLoader2 size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 Enviar examen
               </button>
             </header>
@@ -259,8 +376,32 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
               aria-label="Preguntas respondidas"
             />
             <p id="avance-examen" className="text-sm leading-relaxed">
-              {textoFaltantes(faltan)}
+              {textoFaltantes(faltan, hayObligatoria)}
             </p>
+            <p role="status" aria-live="polite">
+              {textoGuardado(estadoGuardado)}
+            </p>
+            {faltan > 0 ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  const primera = faltantesActuales[0]
+
+                  if (!primera) {
+                    return
+                  }
+
+                  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                  document.getElementById(`pregunta-${primera.id}`)?.scrollIntoView({
+                    behavior: reduce ? 'auto' : 'smooth',
+                    block: 'center',
+                  })
+                }}
+              >
+                Ir a una pregunta pendiente
+              </button>
+            ) : null}
           </section>
         </article>
       </aside>
@@ -289,7 +430,7 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
                 <article
                   key={pregunta.id}
                   id={tituloId}
-                  className={twJoin('card card-border bg-base-100', sinRespuesta && 'border-warning')}
+                  className={twJoin('card card-border bg-base-100 scroll-mt-28', sinRespuesta && 'border-warning')}
                 >
                   <section className="card-body gap-5">
                     <h4 id={`${tituloId}-enunciado`} className="flex items-start gap-4 text-lg font-semibold leading-relaxed">
@@ -297,12 +438,13 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
                         {numero}
                       </span>
                       <span className="flex-1">{pregunta.enunciado}</span>
+                      {pregunta.obligatoria ? <span className="badge badge-neutral shrink-0">Obligatoria</span> : null}
                       {sinRespuesta ? <span className="badge badge-warning shrink-0">Sin respuesta</span> : null}
                     </h4>
                     {pregunta.imagenUrl ? (
                       <img
                         src={pregunta.imagenUrl}
-                        alt="Imagen de la pregunta"
+                        alt={`Figura de la pregunta ${numero}`}
                         className="max-h-64 w-auto rounded-box border border-base-300"
                       />
                     ) : null}
@@ -339,19 +481,10 @@ export function RendirExamenForm({ fut, tipo, examenId, preguntas, nombres }: Re
       <AvisoPreguntasPendientes
         pendientes={pendientes}
         guardando={guardando}
+        permiteEnviar={permiteEnviar}
         onVolver={volverAlExamen}
         onEnviar={() => {
-          const normalizadas: Record<string, string> = {}
-
-          for (const pregunta of preguntas) {
-            const texto = normalizarSeleccion(respuestas?.[pregunta.id])
-
-            if (texto) {
-              normalizadas[pregunta.id] = texto
-            }
-          }
-
-          void enviar(normalizadas)
+          void enviar(normalizadasDe(preguntas, respuestas))
         }}
       />
     ) : null}

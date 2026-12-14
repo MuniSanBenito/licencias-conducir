@@ -1,4 +1,5 @@
-export const MENSAJE_PREGUNTA_CLAVE = 'Una pregunta clave está mal. El examen no puede aprobarse.'
+export const MENSAJE_PREGUNTA_CLAVE =
+  'Una pregunta clave está mal o quedó en blanco. Corregila para poder aprobar.'
 export const MENSAJE_OPCIONES_MINIMAS = 'La pregunta necesita al menos dos opciones'
 export const MENSAJE_SIN_CORRECTA = 'Marcá al menos una opción correcta'
 
@@ -199,6 +200,7 @@ export function camposConservados(pregunta: {
   imagenUrl?: string | null
   respuesta?: number | null
   respuestasElegidas?: readonly number[] | null
+  respuestasOriginales?: readonly number[] | null
 }) {
   const correctos = indicesCorrectos(pregunta)
   const elegidos = indicesElegidosGuardados(pregunta)
@@ -209,6 +211,9 @@ export function camposConservados(pregunta: {
     clave: pregunta.clave === true,
     ...(pregunta.imagenUrl ? { imagenUrl: pregunta.imagenUrl } : {}),
     ...(elegidos.length > 0 ? { respuesta: elegidos[0], respuestasElegidas: elegidos } : {}),
+    ...(Array.isArray(pregunta.respuestasOriginales)
+      ? { respuestasOriginales: [...pregunta.respuestasOriginales] }
+      : {}),
   }
 }
 

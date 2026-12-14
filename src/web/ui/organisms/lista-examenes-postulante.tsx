@@ -25,6 +25,24 @@ function textoResultado(examen: ExamenVista, nombres?: Readonly<Record<string, s
   return examen.aprobado ? `${etiqueta}: Aprobado.` : `${etiqueta}: Desaprobado.`
 }
 
+function textoEntrada(examen: ExamenVista, nombres?: Readonly<Record<string, string>>) {
+  const etiqueta = etiquetaExamen(examen.tipo, nombres)
+
+  if (examen.estado !== 'pendiente' || examen.fase === 'preparado' || examen.fase === 'pausado') {
+    return null
+  }
+
+  if (examen.fase === 'habilitado') {
+    return `Comenzar ${etiqueta}`
+  }
+
+  if (examen.fase === 'en_curso' || examen.abierto) {
+    return `Rendir ${etiqueta}`
+  }
+
+  return null
+}
+
 function claseResultado(examen: ExamenVista) {
   if (examen.estado === 'enviado') {
     return 'alert-info'
@@ -55,8 +73,8 @@ export function ListaExamenesPostulante({
     ? categoriasDelTramite(examenes, categorias, catalogo)
     : categoriasDelTramite(examenes, categorias)
   const presentados = ordenados.filter((examen) => examen.estado !== 'pendiente')
-  const pendientes = ordenados.filter((examen) => examen.estado === 'pendiente' && examen.abierto)
-  const cerrados = ordenados.filter((examen) => examen.estado === 'pendiente' && !examen.abierto)
+  const pendientes = ordenados.filter((examen) => textoEntrada(examen, nombres))
+  const cerrados = ordenados.filter((examen) => examen.estado === 'pendiente' && !textoEntrada(examen, nombres))
   const faltantes = hayExamenComplementario(examenes) ? categoriasQueFaltanRendir(examenes) : []
 
   return (
@@ -91,7 +109,7 @@ export function ListaExamenesPostulante({
                 : `/rendir/${encodeURIComponent(fut)}/${examen.tipo}`
             }
           >
-            Rendir {etiquetaExamen(examen.tipo, nombres)}
+            {textoEntrada(examen, nombres)}
           </Link>
         ))}
       </section>

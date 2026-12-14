@@ -17,6 +17,7 @@ import { DiaInhabil } from './payload/collections/dia-inhabil'
 import { Dev } from './payload/collections/dev'
 import { CategoriaExamen } from './payload/collections/categoria-examen'
 import { Examen } from './payload/collections/examen'
+import { Puesto } from './payload/collections/puesto'
 import { Fut } from './payload/collections/fut'
 import { HorarioPsicofisicoExcepcion } from './payload/collections/horario-psicofisico-excepcion'
 import { ImagenPregunta } from './payload/collections/imagen-pregunta'
@@ -80,6 +81,7 @@ export default buildConfig({
     ImagenPregunta,
     CategoriaExamen,
     Examen,
+    Puesto,
   ],
   globals: [MensajesWp],
   editor: lexicalEditor(),

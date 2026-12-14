@@ -21,6 +21,11 @@ const unicoCorregido: ExamenVista = {
   puntaje: 90,
   aprobado: true,
   abierto: true,
+  fase: 'preparado',
+  puesto: null,
+  respondidas: 0,
+  total: 1,
+  actividadEn: null,
 }
 
 const autosPendiente: ExamenVista = {
@@ -30,6 +35,11 @@ const autosPendiente: ExamenVista = {
   puntaje: null,
   aprobado: false,
   abierto: true,
+  fase: 'en_curso',
+  puesto: null,
+  respondidas: 0,
+  total: 1,
+  actividadEn: null,
 }
 
 afterEach(() => {
@@ -165,6 +175,11 @@ describe('agregar la categoría que faltó', () => {
             puntaje: null,
             aprobado: false,
             abierto: true,
+            fase: 'en_curso',
+            puesto: null,
+            respondidas: 0,
+            total: 1,
+            actividadEn: null,
           },
         ]}
       />,

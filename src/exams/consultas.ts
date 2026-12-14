@@ -7,6 +7,7 @@ import {
   esSlugCategoria,
   esTipoExamenGuardado,
   examenEstaAbierto,
+  faseExamen,
   normalizarFut,
   ordenarSlugs,
   TIPO_EXAMEN_UNICO,
@@ -33,7 +34,58 @@ import type {
   PreguntaBancoVista,
   PreguntaCorreccion,
   PreguntaVisible,
+  SesionExamen,
 } from './tipos'
+
+const ORDEN_TIPO = ['general', 'motos', 'autos', 'otros'] as const
+
+function faseDe(examen: Pick<Examan, 'fase' | 'abierto' | 'estado'>) {
+  return faseExamen(examen.fase, examen.abierto, examen.estado)
+}
+
+function avanceDe(preguntas: Examan['preguntas']) {
+  let respondidas = 0
+  let total = 0
+
+  for (const pregunta of preguntas ?? []) {
+    if (!pregunta.id) {
+      continue
+    }
+
+    total += 1
+
+    if (indicesElegidosGuardados(pregunta).length > 0) {
+      respondidas += 1
+    }
+  }
+
+  return { respondidas, total }
+}
+
+function seleccionGuardada(pregunta: { respuesta?: number | null; respuestasElegidas?: number[] | null }) {
+  return indicesElegidosGuardados(pregunta).join(',')
+}
+
+function rectificacionesDe(examen: Examan) {
+  const lista: ExamenCorreccion['rectificaciones'] = []
+
+  for (const cambio of examen.rectificaciones ?? []) {
+    if (!cambio.preguntaId || !cambio.motivo || !cambio.fecha) {
+      continue
+    }
+
+    lista.push({
+      preguntaId: cambio.preguntaId,
+      anteriores: cambio.anteriores ?? [],
+      nuevas: cambio.nuevas ?? [],
+      motivo: cambio.motivo,
+      responsableNombre: cambio.responsableNombre ?? 'Instructor',
+      fecha: cambio.fecha,
+    })
+  }
+
+  return lista
+}
 
 function indiceTipo(tipo: string) {
   if (tipo === TIPO_EXAMEN_UNICO) {
@@ -168,6 +220,8 @@ export async function buscarFut(codigo: string): Promise<FutVista | null> {
       continue
     }
 
+    const avance = avanceDe(examen.preguntas)
+
     vista.push({
       id: examen.id,
       tipo: examen.tipo,
@@ -175,6 +229,11 @@ export async function buscarFut(codigo: string): Promise<FutVista | null> {
       puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
       aprobado: examen.aprobado === true,
       abierto: examenEstaAbierto(examen.abierto),
+      fase: faseDe(examen),
+      puesto: examen.puesto ?? null,
+      respondidas: avance.respondidas,
+      total: avance.total,
+      actividadEn: examen.actividadEn ?? null,
     })
   }
 
@@ -183,12 +242,13 @@ export async function buscarFut(codigo: string): Promise<FutVista | null> {
     fut: doc.fut,
     nombre: doc.nombre,
     apellido: doc.apellido,
+    dni: doc.dni ?? null,
     categorias,
     examenes: ordenarExamenes(vista),
   }
 }
 
-export async function obtenerExamen(codigo: string, tipo: TipoExamenGuardado): Promise<ExamenVisible | null> {
+export async function obtenerExamen(codigo: string, tipo: string): Promise<ExamenVisible | null> {
   const fut = await buscarFut(codigo)
 
   if (!fut) {
@@ -237,6 +297,8 @@ export async function obtenerExamen(codigo: string, tipo: TipoExamenGuardado): P
       categoria: categoriaDePregunta(pregunta.categoria, examen.tipo),
       varias: correctos.length > 1,
       imagenUrl: pregunta.imagenUrl || null,
+      obligatoria: pregunta.clave === true,
+      seleccion: seleccionGuardada(pregunta),
     })
   }
 
@@ -248,13 +310,14 @@ export async function obtenerExamen(codigo: string, tipo: TipoExamenGuardado): P
     puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
     aprobado: examen.aprobado === true,
     abierto: examenEstaAbierto(examen.abierto),
+    fase: faseDe(examen),
     preguntas,
   }
 }
 
 export async function obtenerExamenParaCorregir(
   codigo: string,
-  tipo: TipoExamenGuardado,
+  tipo: string,
 ): Promise<ExamenCorreccion | null> {
   const fut = await buscarFut(codigo)
 
@@ -307,9 +370,12 @@ export async function obtenerExamenParaCorregir(
       indicesCorrectas: correctos,
       respuesta: elegidos[0] ?? null,
       respuestasElegidas: elegidos,
+      respuestasOriginales: examen.entregaConservada === true ? (pregunta.respuestasOriginales ?? []) : null,
       clave: pregunta.clave === true,
       varias: correctos.length > 1,
       imagenUrl: pregunta.imagenUrl || null,
+      obligatoria: pregunta.clave === true,
+      seleccion: elegidos.join(','),
     })
   }
 
@@ -321,7 +387,12 @@ export async function obtenerExamenParaCorregir(
     puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
     aprobado: examen.aprobado === true,
     abierto: examenEstaAbierto(examen.abierto),
+    fase: faseDe(examen),
     mixto: false,
+    entregaConservada: examen.entregaConservada === true,
+    puntajeInicial: typeof examen.puntajeInicial === 'number' ? examen.puntajeInicial : null,
+    motivoDecision: examen.motivoDecision ?? null,
+    rectificaciones: rectificacionesDe(examen),
     preguntas,
   }
 }
@@ -515,9 +586,12 @@ export async function obtenerExamenUnificado(codigo: string): Promise<ExamenCorr
           indicesCorrectas: correctos,
           respuesta: elegidos[0] ?? null,
           respuestasElegidas: elegidos,
+          respuestasOriginales: null,
           clave: pregunta.clave === true,
           varias: correctos.length > 1,
           imagenUrl: pregunta.imagenUrl || null,
+          obligatoria: pregunta.clave === true,
+          seleccion: elegidos.join(','),
         })
       }
     }
@@ -537,7 +611,12 @@ export async function obtenerExamenUnificado(codigo: string): Promise<ExamenCorr
     puntaje: null,
     aprobado: grupo.aprobado,
     abierto,
+    fase: 'preparado',
     mixto: grupo.mixto,
+    entregaConservada: false,
+    puntajeInicial: null,
+    motivoDecision: null,
+    rectificaciones: [],
     preguntas,
   }
 }
@@ -613,4 +692,61 @@ export async function obtenerPreguntaBanco(id: string) {
   } catch {
     return null
   }
+}
+
+function pesoFase(fase: SesionExamen['fase']) {
+  if (fase === 'en_curso') {
+    return 0
+  }
+
+  if (fase === 'pausado') {
+    return 1
+  }
+
+  if (fase === 'habilitado') {
+    return 2
+  }
+
+  return 3
+}
+
+function compararSesiones(izquierda: SesionExamen, derecha: SesionExamen) {
+  return pesoFase(izquierda.fase) - pesoFase(derecha.fase)
+}
+
+export async function listarSesionesDeExamen(): Promise<SesionExamen[]> {
+  const resultado = await basePayload.find({
+    collection: 'examen',
+    where: { estado: { equals: 'pendiente' } },
+    sort: '-updatedAt',
+    limit: 40,
+    depth: 1,
+    overrideAccess: true,
+  })
+  const sesiones: SesionExamen[] = []
+
+  for (const examen of resultado.docs) {
+    if (!examen.fut || typeof examen.fut === 'string') {
+      continue
+    }
+
+    const avance = avanceDe(examen.preguntas)
+
+    sesiones.push({
+      id: examen.id,
+      fut: examen.fut.fut,
+      apellido: examen.fut.apellido,
+      nombre: examen.fut.nombre,
+      dni: examen.fut.dni ?? null,
+      fase: faseDe(examen),
+      puesto: examen.puesto ?? null,
+      respondidas: avance.respondidas,
+      total: avance.total,
+      actividadEn: examen.actividadEn ?? examen.updatedAt,
+    })
+  }
+
+  sesiones.sort(compararSesiones)
+
+  return sesiones
 }

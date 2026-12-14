@@ -1,5 +1,6 @@
-import type { ExamenPresentado } from '@/exams/tipos'
+import type { ExamenPresentado, SesionExamen } from '@/exams/tipos'
 import { etiquetasTipos, formatearFechaPresentacion } from '@/exams/presentados'
+import { ETIQUETA_FASE } from '@/exams/reglas'
 import { twJoin } from 'tailwind-merge'
 import { AltaFutForm } from '../organisms/alta-fut-form'
 import { BuscarFutForm } from '../organisms/buscar-fut-form'
@@ -14,6 +15,7 @@ export function ExamenesHome({
   totalPaginas,
   elegibles,
   nombres,
+  sesiones,
 }: {
   futBuscado: string
   presentados: ExamenPresentado[]
@@ -21,6 +23,7 @@ export function ExamenesHome({
   totalPaginas: number
   elegibles: { slug: string; nombre: string }[]
   nombres: Readonly<Record<string, string>>
+  sesiones: SesionExamen[]
 }) {
   const filas = presentados.map((examen) => ({
     id: examen.id,
@@ -41,7 +44,7 @@ export function ExamenesHome({
           Exámenes teóricos
         </h2>
         <p className="mt-2 text-sm opacity-70">
-          El FUT es el identificador del trámite. Corregir abre el examen presentado y, si faltó una categoría, se agrega ahí. Ver trámite muestra los exámenes de ese FUT.
+          El instructor verifica el DNI y las categorías, elige la tablet y habilita el examen. La persona toca Comenzar. Corregir abre el examen presentado y, si faltó una categoría, se agrega ahí.
         </p>
       </header>
 
@@ -58,11 +61,47 @@ export function ExamenesHome({
             <section className="card-body">
               <h3 className="text-lg font-semibold">No existe {futBuscado}</h3>
               <p className="text-sm opacity-70">
-                Cargá los datos y las categorías. Se genera un solo examen. De cada categoría entran la cantidad configurada, y las preguntas clave entran siempre.
+                Cargá el DNI, el nombre y las categorías. El examen queda preparado hasta que lo habilites en una tablet.
               </p>
               <AltaFutForm futInicial={futBuscado} elegibles={elegibles} />
             </section>
           </article>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="sala-heading">
+        <header>
+          <h3 id="sala-heading" className="text-lg font-semibold">
+            Exámenes en la sala
+          </h3>
+          <p className="text-sm opacity-70">Preparados, habilitados, en curso y pausados.</p>
+        </header>
+        {sesiones.length === 0 ? (
+          <p>No hay exámenes pendientes.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {sesiones.map((sesion) => (
+              <li key={sesion.id}>
+                <article className="card card-border bg-base-100">
+                  <section className="card-body flex-row flex-wrap items-center justify-between gap-3">
+                    <section>
+                      <p className="font-semibold">
+                        FUT {sesion.fut} · {sesion.apellido}, {sesion.nombre}
+                      </p>
+                      <p className="text-sm">
+                        {ETIQUETA_FASE[sesion.fase]}
+                        {sesion.puesto ? ` · ${sesion.puesto}` : ''} · {sesion.respondidas} de {sesion.total}
+                        {sesion.dni ? ` · DNI ${sesion.dni}` : ''}
+                      </p>
+                    </section>
+                    <a className="btn btn-outline" href={`/examenes/${encodeURIComponent(sesion.fut)}`}>
+                      Abrir trámite
+                    </a>
+                  </section>
+                </article>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

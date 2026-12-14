@@ -81,6 +81,7 @@ export interface Config {
     'imagen-pregunta': ImagenPregunta;
     'categoria-examen': CategoriaExaman;
     examen: Examan;
+    puesto: Puesto;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -101,6 +102,7 @@ export interface Config {
     'imagen-pregunta': ImagenPreguntaSelect<false> | ImagenPreguntaSelect<true>;
     'categoria-examen': CategoriaExamenSelect<false> | CategoriaExamenSelect<true>;
     examen: ExamenSelect<false> | ExamenSelect<true>;
+    puesto: PuestoSelect<false> | PuestoSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -443,11 +445,34 @@ export interface Examan {
    */
   estado: 'pendiente' | 'enviado' | 'corregido' | 'rendido';
   /**
-   * Cerrado impide que la persona responda. No corrige ni borra respuestas.
+   * Preparado espera la habilitación. En curso ya empezó en la tablet.
+   */
+  fase?: ('preparado' | 'habilitado' | 'en_curso' | 'pausado') | null;
+  /**
+   * Tablet asignada para este intento.
+   */
+  puesto?: string | null;
+  /**
+   * Último guardado o cambio de la sesión.
+   */
+  actividadEn?: string | null;
+  /**
+   * La tablet puede responder solo cuando la fase es en curso.
    */
   abierto?: boolean | null;
   puntaje?: number | null;
+  /**
+   * Nota de la entrega, antes de corregir.
+   */
+  puntajeInicial?: number | null;
+  /**
+   * La entrega original quedó guardada aparte de la corrección.
+   */
+  entregaConservada?: boolean | null;
   aprobado?: boolean | null;
+  motivoDecision?: string | null;
+  corregidoEn?: string | null;
+  corregidoPorNombre?: string | null;
   /**
    * Momento en que se presentó el examen. No cambia al corregir.
    */
@@ -466,9 +491,13 @@ export interface Examan {
      */
     respuesta?: number | null;
     /**
-     * Opciones elegidas. Quien rinde las envía y el evaluador puede cambiarlas.
+     * Opciones vigentes. Empiezan como la entrega y el instructor puede cambiarlas.
      */
     respuestasElegidas?: number[] | null;
+    /**
+     * Opciones que entregó la persona. No cambian al corregir.
+     */
+    respuestasOriginales?: number[] | null;
     /**
      * Categoría de esta pregunta dentro del examen único.
      */
@@ -479,6 +508,35 @@ export interface Examan {
     }[];
     id?: string | null;
   }[];
+  /**
+   * Cada cambio del instructor sobre la entrega.
+   */
+  rectificaciones?:
+    | {
+        preguntaId: string;
+        anteriores?: number[] | null;
+        nuevas?: number[] | null;
+        motivo: string;
+        responsableId?: string | null;
+        responsableNombre?: string | null;
+        fecha: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Tablet de la sala. El personal le pone nombre una sola vez.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puesto".
+ */
+export interface Puesto {
+  id: string;
+  codigo: string;
+  nombre: string;
+  vistoEn?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -557,6 +615,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'examen';
         value: string | Examan;
+      } | null)
+    | ({
+        relationTo: 'puesto';
+        value: string | Puesto;
       } | null);
   globalSlug?: string | null;
   user:
@@ -816,9 +878,17 @@ export interface ExamenSelect<T extends boolean = true> {
   fut?: T;
   tipo?: T;
   estado?: T;
+  fase?: T;
+  puesto?: T;
+  actividadEn?: T;
   abierto?: T;
   puntaje?: T;
+  puntajeInicial?: T;
+  entregaConservada?: T;
   aprobado?: T;
+  motivoDecision?: T;
+  corregidoEn?: T;
+  corregidoPorNombre?: T;
   enviadoEn?: T;
   preguntas?:
     | T
@@ -830,6 +900,7 @@ export interface ExamenSelect<T extends boolean = true> {
         imagenUrl?: T;
         respuesta?: T;
         respuestasElegidas?: T;
+        respuestasOriginales?: T;
         categoria?: T;
         opciones?:
           | T
@@ -839,6 +910,29 @@ export interface ExamenSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  rectificaciones?:
+    | T
+    | {
+        preguntaId?: T;
+        anteriores?: T;
+        nuevas?: T;
+        motivo?: T;
+        responsableId?: T;
+        responsableNombre?: T;
+        fecha?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puesto_select".
+ */
+export interface PuestoSelect<T extends boolean = true> {
+  codigo?: T;
+  nombre?: T;
+  vistoEn?: T;
   updatedAt?: T;
   createdAt?: T;
 }

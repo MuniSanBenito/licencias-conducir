@@ -68,16 +68,63 @@ export const Examen: CollectionConfig = {
       },
     },
     {
+      name: 'fase',
+      type: 'select',
+      defaultValue: 'preparado',
+      options: [
+        { label: 'Preparado', value: 'preparado' },
+        { label: 'Habilitado', value: 'habilitado' },
+        { label: 'En curso', value: 'en_curso' },
+        { label: 'Pausado', value: 'pausado' },
+      ],
+      admin: {
+        description: 'Preparado espera la habilitación. En curso ya empezó en la tablet.',
+      },
+    },
+    {
+      name: 'puesto',
+      type: 'text',
+      index: true,
+      admin: {
+        description: 'Tablet asignada para este intento.',
+      },
+    },
+    {
+      name: 'actividadEn',
+      type: 'date',
+      admin: {
+        date: { pickerAppearance: 'dayAndTime' },
+        description: 'Último guardado o cambio de la sesión.',
+      },
+    },
+    {
       name: 'abierto',
       type: 'checkbox',
-      defaultValue: true,
+      defaultValue: false,
       label: 'Abierto',
       admin: {
-        description: 'Cerrado impide que la persona responda. No corrige ni borra respuestas.',
+        description: 'La tablet puede responder solo cuando la fase es en curso.',
       },
     },
     { name: 'puntaje', type: 'number' },
+    { name: 'puntajeInicial', type: 'number', admin: { readOnly: true, description: 'Nota de la entrega, antes de corregir.' } },
+    {
+      name: 'entregaConservada',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        readOnly: true,
+        description: 'La entrega original quedó guardada aparte de la corrección.',
+      },
+    },
     { name: 'aprobado', type: 'checkbox', defaultValue: false },
+    { name: 'motivoDecision', type: 'textarea' },
+    {
+      name: 'corregidoEn',
+      type: 'date',
+      admin: { date: { pickerAppearance: 'dayAndTime' }, readOnly: true },
+    },
+    { name: 'corregidoPorNombre', type: 'text', admin: { readOnly: true } },
     {
       name: 'enviadoEn',
       type: 'date',
@@ -132,7 +179,16 @@ export const Examen: CollectionConfig = {
           type: 'number',
           hasMany: true,
           admin: {
-            description: 'Opciones elegidas. Quien rinde las envía y el evaluador puede cambiarlas.',
+            description: 'Opciones vigentes. Empiezan como la entrega y el instructor puede cambiarlas.',
+          },
+        },
+        {
+          name: 'respuestasOriginales',
+          type: 'number',
+          hasMany: true,
+          admin: {
+            readOnly: true,
+            description: 'Opciones que entregó la persona. No cambian al corregir.',
           },
         },
         {
@@ -150,6 +206,23 @@ export const Examen: CollectionConfig = {
           required: true,
           fields: [{ name: 'texto', type: 'text', required: true }],
         },
+      ],
+    },
+    {
+      name: 'rectificaciones',
+      type: 'array',
+      admin: {
+        readOnly: true,
+        description: 'Cada cambio del instructor sobre la entrega.',
+      },
+      fields: [
+        { name: 'preguntaId', type: 'text', required: true },
+        { name: 'anteriores', type: 'number', hasMany: true },
+        { name: 'nuevas', type: 'number', hasMany: true },
+        { name: 'motivo', type: 'textarea', required: true },
+        { name: 'responsableId', type: 'text' },
+        { name: 'responsableNombre', type: 'text' },
+        { name: 'fecha', type: 'date', required: true },
       ],
     },
   ],
