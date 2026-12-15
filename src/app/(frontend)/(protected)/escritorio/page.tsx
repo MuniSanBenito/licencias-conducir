@@ -4,6 +4,7 @@ import { listarCategoriasCon } from '@/exams/categorias-examen'
 import { buscarFut, listarExamenesPresentados, listarSesionesDeExamen } from '@/exams/consultas'
 import { hrefPaginaEscritorio, numeroPagina } from '@/exams/presentados'
 import { categoriasElegibles, nombresDeCategorias, normalizarFut } from '@/exams/reglas'
+import { listarPuestosSala } from '@/exams/sesion-examen'
 import { basePayload } from '@/web/libs/payload/server'
 import { ExamenesHome } from '@/web/ui/templates/examenes-home'
 
@@ -45,6 +46,7 @@ export default async function Page({
       elegibles={categoriasElegibles(catalogo)}
       nombres={nombresDeCategorias(catalogo)}
       sesiones={await listarSesionesDeExamen()}
+      puestos={await listarPuestosSala()}
     />
   )
 }

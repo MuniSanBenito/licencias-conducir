@@ -10,8 +10,8 @@ export const Puesto: CollectionConfig = {
   admin: {
     useAsTitle: 'nombre',
     group: 'Exámenes',
-    description: 'Tablet de la sala. El personal le pone nombre una sola vez.',
-    defaultColumns: ['nombre', 'codigo', 'vistoEn'],
+    description: 'Tablet de la sala. El personal genera un código de un solo uso y, al usarlo, queda habilitada.',
+    defaultColumns: ['nombre', 'habilitado', 'vistoEn'],
   },
   access: {
     read: soloAutenticados,
@@ -34,6 +34,22 @@ export const Puesto: CollectionConfig = {
       type: 'date',
       index: true,
       admin: { date: { pickerAppearance: 'dayAndTime' } },
+    },
+    {
+      name: 'codigoAcceso',
+      type: 'text',
+      index: true,
+      admin: {
+        description: 'Hash del código de un solo uso. Se borra cuando la tablet lo usa.',
+      },
+    },
+    {
+      name: 'habilitado',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description: 'La tablet ya usó el código y puede tomar exámenes hasta que el personal la deshabilite.',
+      },
     },
   ],
 }

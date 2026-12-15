@@ -25,6 +25,7 @@ import {
   categoriasElegibles,
   categoriasParaRendir,
   categoriasValidas,
+  coincidenDatosPostulante,
   DNI_PATTERN,
   esSlugCategoria,
   esTipoExamenGuardado,
@@ -45,7 +46,9 @@ import {
   TIPO_EXAMEN_UNICO,
   tiposExamenParaCategorias,
 } from './reglas'
-import { borrarSesionPostulante, leerFutPostulante } from './sesion-postulante'
+import { decisionDeIdentificacion } from './codigo-puesto'
+import { puestoDeTabletHabilitada } from './sesion-examen'
+import { borrarSesionPostulante, guardarSesionPostulante, leerFutPostulante } from './sesion-postulante'
 
 type AltaFutInput = {
   fut: string
@@ -303,11 +306,132 @@ async function cargarExamen(futCodigo: string, tipo: string, examenId: string): 
   return { ok: true, fut, examen }
 }
 
-export async function identificarPostulante(_input: IdentificarInput): Promise<ResultadoAlta> {
-  return {
-    ok: false,
-    error: 'El instructor verifica los datos y habilita el examen en la tablet.',
+async function abrirExamenesParaRendir(futId: string, puesto: string) {
+  const examenes = await basePayload.find({
+    collection: 'examen',
+    where: {
+      and: [{ fut: { equals: futId } }, { estado: { equals: 'pendiente' } }],
+    },
+    limit: 10,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  for (const examen of examenes.docs) {
+    const fase = faseExamen(examen.fase, examen.abierto, examen.estado)
+
+    if (fase !== 'preparado' && fase !== 'habilitado') {
+      continue
+    }
+
+    await basePayload.update({
+      collection: 'examen',
+      id: examen.id,
+      data: {
+        fase: 'en_curso',
+        abierto: true,
+        puesto,
+        actividadEn: new Date().toISOString(),
+      },
+      overrideAccess: true,
+    })
   }
+}
+
+export async function identificarPostulante(input: IdentificarInput): Promise<ResultadoAlta> {
+  const fut = normalizarFut(input.fut)
+  const dni = normalizarDni(input.dni)
+  const nombre = input.nombre.trim()
+  const apellido = input.apellido.trim()
+
+  if (!FUT_PATTERN.test(fut)) {
+    return { ok: false, error: MENSAJE_FUT }
+  }
+
+  if (!DNI_PATTERN.test(dni)) {
+    return { ok: false, error: 'El DNI debe tener 7 u 8 números' }
+  }
+
+  if (nombre.length < 2 || apellido.length < 2) {
+    return { ok: false, error: 'Nombre y apellido son obligatorios' }
+  }
+
+  const puesto = await puestoDeTabletHabilitada()
+  const existentes = await basePayload.find({
+    collection: 'fut',
+    where: { fut: { equals: fut } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const doc = existentes.docs[0]
+  const categorias = doc ? [] : await categoriasDelCatalogo(Array.isArray(input.categorias) ? input.categorias : [])
+  const decision = decisionDeIdentificacion({
+    tabletHabilitada: puesto !== null,
+    existe: Boolean(doc),
+    datosCoinciden: doc ? coincidenDatosPostulante(doc, { nombre, apellido, dni }) : false,
+    cantidadCategorias: categorias.length,
+  })
+
+  if (decision === 'tablet') {
+    return { ok: false, error: 'Esta tablet no está habilitada.' }
+  }
+
+  if (decision === 'categorias') {
+    return { ok: false, error: 'Elegí al menos una categoría' }
+  }
+
+  if (decision === 'datos' || !puesto) {
+    return { ok: false, error: 'Los datos no coinciden con el examen.' }
+  }
+
+  if (decision === 'crear') {
+    try {
+      await basePayload.create({
+        collection: 'fut',
+        data: {
+          fut,
+          dni,
+          nombre,
+          apellido,
+          categorias: slugsDeFut(categorias),
+        },
+        overrideAccess: true,
+      })
+    } catch (error) {
+      console.error(error)
+      return { ok: false, error: mensajeDeError(error) }
+    }
+  } else if (doc && !doc.dni) {
+    await basePayload.update({
+      collection: 'fut',
+      id: doc.id,
+      data: { dni },
+      overrideAccess: true,
+    })
+  }
+
+  const guardado = doc
+    ? doc
+    : (
+        await basePayload.find({
+          collection: 'fut',
+          where: { fut: { equals: fut } },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).docs[0]
+
+  if (!guardado) {
+    return { ok: false, error: 'No se pudo guardar el FUT' }
+  }
+
+  await abrirExamenesParaRendir(guardado.id, puesto.codigo)
+  await guardarSesionPostulante(fut)
+  revalidarExamen(fut, TIPO_EXAMEN_UNICO)
+
+  return { ok: true, fut }
 }
 
 export async function enviarExamen(

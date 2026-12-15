@@ -1,4 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import {
+  codigoPuestoCoincide,
+  decisionDeIdentificacion,
+  generarCodigoPuesto,
+  hashCodigoPuesto,
+  LARGO_CODIGO_PUESTO,
+  tabletEstaHabilitada,
+} from '@/exams/codigo-puesto'
+import { coincidenDatosPostulante } from '@/exams/reglas'
 import { rearmarPreguntas, type PreguntaArmada } from '@/exams/rearmar-preguntas'
 import {
   AVISO_CATEGORIAS_GUARDADAS,
@@ -159,6 +168,83 @@ describe('abrir y cerrar el examen', () => {
     expect(textoPuedeRendir(false, 'corregido')).toContain('no borra la corrección')
     expect(textoPuedeRendir(true, 'enviado')).toContain('no lo puede rendir de nuevo')
     expect(textoPuedeRendir(true, 'pendiente')).toContain('recargar o volver a identificarse')
+  })
+
+  it('sin tablet habilitada no se puede empezar, y un puesto deshabilitado tampoco', () => {
+    expect(tabletEstaHabilitada(undefined)).toBe(false)
+    expect(tabletEstaHabilitada(false)).toBe(false)
+    expect(tabletEstaHabilitada(true)).toBe(true)
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: false,
+        existe: false,
+        datosCoinciden: false,
+        cantidadCategorias: 1,
+      }),
+    ).toBe('tablet')
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: false,
+        existe: true,
+        datosCoinciden: true,
+        cantidadCategorias: 0,
+      }),
+    ).toBe('tablet')
+  })
+
+  it('un código incorrecto no coincide y uno ya usado deja de servir', () => {
+    const secreto = 'secreto-de-prueba'
+    const clave = generarCodigoPuesto()
+    const hash = hashCodigoPuesto(clave, secreto)
+
+    expect(clave).toHaveLength(LARGO_CODIGO_PUESTO)
+    const distinta = clave === '000000' ? '000001' : '000000'
+
+    expect(codigoPuestoCoincide(hash, clave, secreto)).toBe(true)
+    expect(codigoPuestoCoincide(hash, distinta, secreto)).toBe(false)
+    expect(codigoPuestoCoincide(null, clave, secreto)).toBe(false)
+    expect(codigoPuestoCoincide(undefined, clave, secreto)).toBe(false)
+  })
+
+  it('un FUT nuevo pide categoría y uno existente exige que los datos coincidan', () => {
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: true,
+        existe: false,
+        datosCoinciden: false,
+        cantidadCategorias: 0,
+      }),
+    ).toBe('categorias')
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: true,
+        existe: false,
+        datosCoinciden: false,
+        cantidadCategorias: 1,
+      }),
+    ).toBe('crear')
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: true,
+        existe: true,
+        datosCoinciden: false,
+        cantidadCategorias: 2,
+      }),
+    ).toBe('datos')
+    expect(
+      decisionDeIdentificacion({
+        tabletHabilitada: true,
+        existe: true,
+        datosCoinciden: true,
+        cantidadCategorias: 0,
+      }),
+    ).toBe('entrar')
+    expect(coincidenDatosPostulante({ nombre: 'Ana', apellido: 'Paz', dni: '30111222' }, { nombre: 'ana', apellido: 'paz', dni: '30111222' })).toBe(
+      true,
+    )
+    expect(coincidenDatosPostulante({ nombre: 'Ana', apellido: 'Paz', dni: '30111222' }, { nombre: 'Ana', apellido: 'Paz', dni: '40111222' })).toBe(
+      false,
+    )
   })
 
   it('los avisos le dicen cómo volver a entrar y cuándo no se puede editar', () => {

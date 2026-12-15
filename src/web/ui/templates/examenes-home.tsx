@@ -2,8 +2,10 @@ import type { ExamenPresentado, SesionExamen } from '@/exams/tipos'
 import { etiquetasTipos, formatearFechaPresentacion } from '@/exams/presentados'
 import { ETIQUETA_FASE } from '@/exams/reglas'
 import { twJoin } from 'tailwind-merge'
+import type { PuestoSala } from '@/exams/sesion-examen'
 import { AltaFutForm } from '../organisms/alta-fut-form'
 import { BuscarFutForm } from '../organisms/buscar-fut-form'
+import { PuestosSala } from '../organisms/puestos-sala'
 import { claseEstado, textoEstado } from '../organisms/lista-examenes'
 import { TablaExamenesPresentados } from '../organisms/tabla-examenes-presentados'
 import { PaginadorExamenes } from '../molecules/paginador-examenes'
@@ -16,6 +18,7 @@ export function ExamenesHome({
   elegibles,
   nombres,
   sesiones,
+  puestos,
 }: {
   futBuscado: string
   presentados: ExamenPresentado[]
@@ -24,6 +27,7 @@ export function ExamenesHome({
   elegibles: { slug: string; nombre: string }[]
   nombres: Readonly<Record<string, string>>
   sesiones: SesionExamen[]
+  puestos: PuestoSala[]
 }) {
   const filas = presentados.map((examen) => ({
     id: examen.id,
@@ -44,14 +48,16 @@ export function ExamenesHome({
           Exámenes teóricos
         </h2>
         <p className="mt-2 text-sm opacity-70">
-          El instructor verifica el DNI y las categorías, elige la tablet y habilita el examen. La persona toca Comenzar. Corregir abre el examen presentado y, si faltó una categoría, se agrega ahí.
+          Generá un código para cada tablet. La persona carga el FUT y empieza el examen. Corregir abre el examen presentado y, si faltó una categoría, se agrega ahí.
         </p>
       </header>
+
+      <PuestosSala puestos={puestos} />
 
       <section className={twJoin(futBuscado ? 'grid items-start gap-8 xl:grid-cols-2' : 'max-w-xl')}>
         <article className="card card-border bg-base-100">
           <section className="card-body">
-            <h3 className="text-lg font-semibold">Buscar trámite</h3>
+            <h3 className="text-lg font-semibold">Buscar FUT</h3>
             <BuscarFutForm futInicial={futBuscado} />
           </section>
         </article>
@@ -61,7 +67,7 @@ export function ExamenesHome({
             <section className="card-body">
               <h3 className="text-lg font-semibold">No existe {futBuscado}</h3>
               <p className="text-sm opacity-70">
-                Cargá el DNI, el nombre y las categorías. El examen queda preparado hasta que lo habilites en una tablet.
+                Cargá el DNI, el nombre y las categorías. La persona lo empieza al identificarse en una tablet habilitada.
               </p>
               <AltaFutForm futInicial={futBuscado} elegibles={elegibles} />
             </section>
@@ -95,7 +101,7 @@ export function ExamenesHome({
                       </p>
                     </section>
                     <a className="btn btn-outline" href={`/examenes/${encodeURIComponent(sesion.fut)}`}>
-                      Abrir trámite
+                      Abrir examen
                     </a>
                   </section>
                 </article>

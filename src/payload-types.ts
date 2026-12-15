@@ -527,7 +527,7 @@ export interface Examan {
   createdAt: string;
 }
 /**
- * Tablet de la sala. El personal le pone nombre una sola vez.
+ * Tablet de la sala. El personal genera un código de un solo uso y, al usarlo, queda habilitada.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "puesto".
@@ -537,6 +537,14 @@ export interface Puesto {
   codigo: string;
   nombre: string;
   vistoEn?: string | null;
+  /**
+   * Hash del código de un solo uso. Se borra cuando la tablet lo usa.
+   */
+  codigoAcceso?: string | null;
+  /**
+   * La tablet ya usó el código y puede tomar exámenes hasta que el personal la deshabilite.
+   */
+  habilitado?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -933,6 +941,8 @@ export interface PuestoSelect<T extends boolean = true> {
   codigo?: T;
   nombre?: T;
   vistoEn?: T;
+  codigoAcceso?: T;
+  habilitado?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -1,10 +1,10 @@
 'use client'
 
-import { completarDni, cancelarHabilitacion, habilitarExamen, listarPuestosEnLinea, pausarExamen, reanudarExamen, type PuestoEnLinea } from '@/exams/sesion-examen'
+import { completarDni, cancelarHabilitacion, pausarExamen, reanudarExamen } from '@/exams/sesion-examen'
 import { DNI_PATTERN, ETIQUETA_FASE, etiquetaExamen, normalizarDni, type FaseExamen } from '@/exams/reglas'
-import { IconDeviceTablet, IconLoader2, IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react'
+import { IconPlayerPause, IconPlayerPlay } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { twJoin } from 'tailwind-merge'
@@ -65,37 +65,12 @@ export function ControlExamen({
   nombres,
 }: ControlExamenProps) {
   const router = useRouter()
-  const [puestos, setPuestos] = useState<PuestoEnLinea[]>([])
-  const [puestoElegido, setPuestoElegido] = useState('')
-  const [verificado, setVerificado] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<{ dni: string }>({ defaultValues: { dni: dni ?? '' } })
-
-  useEffect(() => {
-    let activo = true
-
-    const cargar = async () => {
-      const lista = await listarPuestosEnLinea()
-
-      if (activo) {
-        setPuestos(lista)
-      }
-    }
-
-    void cargar()
-    const reloj = window.setInterval(() => {
-      void cargar()
-    }, 8000)
-
-    return () => {
-      activo = false
-      window.clearInterval(reloj)
-    }
-  }, [])
 
   const terminar = (aviso: string) => {
     toast.success(aviso)
@@ -125,10 +100,6 @@ export function ControlExamen({
 
     terminar(result.aviso)
   })
-
-  const habilitar = async () => {
-    await ejecutar(() => habilitarExamen({ fut, examenId, puesto: puestoElegido, verificado }))
-  }
 
   return (
     <article className="card card-border bg-base-100">
@@ -173,52 +144,7 @@ export function ControlExamen({
           <p>DNI {dni}</p>
         )}
 
-        {fase === 'preparado' ? (
-          <section className="flex flex-col gap-3" aria-label="Habilitar examen">
-            <p className="text-sm leading-relaxed">
-              Verificá el documento y las categorías. Después elegí la tablet que está en espera.
-            </p>
-            {puestos.length === 0 ? (
-              <p>No hay tablets en espera. Abrí el examen en la tablet y dejá esa pantalla visible.</p>
-            ) : (
-              <fieldset className="fieldset">
-                <legend className="fieldset-legend">Tablet</legend>
-                {puestos.map((item) => (
-                  <label key={item.codigo} className="flex min-h-11 items-center gap-3">
-                    <input
-                      type="radio"
-                      name={`puesto-${examenId}`}
-                      className="radio"
-                      value={item.codigo}
-                      checked={puestoElegido === item.codigo}
-                      onChange={() => setPuestoElegido(item.codigo)}
-                    />
-                    <IconDeviceTablet size={18} aria-hidden="true" />
-                    {item.nombre}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={verificado}
-                onChange={(event) => setVerificado(event.target.checked)}
-              />
-              Verifiqué el DNI, el nombre y las categorías
-            </label>
-            <button
-              type="button"
-              className="btn btn-primary w-fit"
-              onClick={habilitar}
-              disabled={guardando || !dni || !verificado || puestoElegido.length === 0}
-            >
-              {guardando ? <IconLoader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
-              Habilitar examen
-            </button>
-          </section>
-        ) : null}
+        {fase === 'preparado' ? <p>La persona lo empieza en una tablet habilitada, con su FUT.</p> : null}
 
         {fase === 'habilitado' ? (
           <button

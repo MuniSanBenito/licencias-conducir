@@ -1,67 +1,47 @@
 'use server'
 
+import { PAYLOAD_SECRET } from '@/config'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
-import type { Examan, Fut } from '@/payload-types'
 import { basePayload } from '@/web/libs/payload/server'
-import { listarCategoriasCon } from './categorias-examen'
+import {
+  generarCodigoPuesto,
+  hashCodigoPuesto,
+  LARGO_CODIGO_PUESTO,
+  normalizarCodigoPuesto,
+  tabletEstaHabilitada,
+} from './codigo-puesto'
 import {
   DNI_PATTERN,
-  etiquetasCategorias,
   faseExamen,
   FUT_PATTERN,
-  identidadParcial,
-  nombresDeCategorias,
   normalizarDni,
   normalizarFut,
   slugDeNombre,
   TIPO_EXAMEN_UNICO,
   type FaseExamen,
 } from './reglas'
-import {
-  borrarPuestoTablet,
-  borrarSesionPostulante,
-  guardarPuestoTablet,
-  guardarSesionPostulante,
-  leerPuestoTablet,
-} from './sesion-postulante'
+import { borrarSesionPostulante, guardarPuestoTablet, leerPuestoTablet } from './sesion-postulante'
 
 const VENTANA_PUESTO_MS = 90_000
 
-export type ExamenTablet = {
-  id: string
-  fut: string
-  tipo: string
-  fase: 'habilitado' | 'en_curso' | 'pausado'
-  identidad: string
-  categorias: string
-  href: string
-}
-
 export type EstadoTablet =
-  | { puesto: null }
-  | { puesto: string; nombre: string; examen: ExamenTablet | null }
+  | { habilitada: false }
+  | { habilitada: true; puesto: string; nombre: string }
 
 export type PuestoEnLinea = {
   codigo: string
   nombre: string
 }
 
+export type PuestoSala = {
+  id: string
+  nombre: string
+  habilitado: boolean
+  codigoPendiente: boolean
+}
+
 type ResultadoAviso = { ok: true; aviso: string } | { ok: false; error: string }
-
-type ResultadoEntrada = { ok: true; href: string } | { ok: false; error: string }
-
-function esFut(valor: unknown): valor is Fut {
-  return typeof valor === 'object' && valor !== null && 'fut' in valor
-}
-
-function hrefDelExamen(fut: string, tipo: string) {
-  if (tipo === TIPO_EXAMEN_UNICO) {
-    return `/rendir/${encodeURIComponent(fut)}`
-  }
-
-  return `/rendir/${encodeURIComponent(fut)}/${tipo}`
-}
 
 function revalidar(fut: string, tipo: string) {
   revalidatePath('/')
@@ -129,102 +109,168 @@ function puestoReciente(vistoEn: string | null | undefined, ahora: number) {
   return !Number.isNaN(momento) && ahora - momento <= VENTANA_PUESTO_MS
 }
 
-async function etiquetasDelTramite(doc: Fut) {
-  const catalogo = await listarCategoriasCon(basePayload)
-  const categorias = Array.isArray(doc.categorias) ? doc.categorias.map(String) : []
+async function codigoDePuestoLibre(base: string) {
+  for (let intento = 0; intento < 5; intento += 1) {
+    const codigo = intento === 0 ? base : `${base}-${intento + 1}`
+    const existentes = await basePayload.find({
+      collection: 'puesto',
+      where: { codigo: { equals: codigo } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
 
-  return etiquetasCategorias(categorias, nombresDeCategorias(catalogo))
-}
-
-function aExamenTablet(examen: Examan, doc: Fut, categorias: string): ExamenTablet | null {
-  const fase = faseExamen(examen.fase, examen.abierto, examen.estado)
-
-  if (fase === 'preparado' || examen.estado !== 'pendiente') {
-    return null
+    if (existentes.docs.length === 0) {
+      return codigo
+    }
   }
 
-  return {
-    id: examen.id,
-    fut: doc.fut,
-    tipo: examen.tipo,
-    fase,
-    identidad: identidadParcial(doc),
-    categorias,
-    href: hrefDelExamen(doc.fut, examen.tipo),
-  }
+  return null
 }
 
-async function examenAsignado(codigo: string) {
-  const examenes = await basePayload.find({
-    collection: 'examen',
-    where: {
-      and: [
-        { puesto: { equals: codigo } },
-        { estado: { equals: 'pendiente' } },
-        { fase: { in: ['habilitado', 'en_curso', 'pausado'] } },
-      ],
+async function claveSinUsar() {
+  for (let intento = 0; intento < 5; intento += 1) {
+    const clave = generarCodigoPuesto()
+    const hash = hashCodigoPuesto(clave, PAYLOAD_SECRET)
+    const existentes = await basePayload.find({
+      collection: 'puesto',
+      where: { codigoAcceso: { equals: hash } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    if (existentes.docs.length === 0) {
+      return { clave, hash }
+    }
+  }
+
+  return null
+}
+
+export async function crearPuestoConCodigo(nombre: string): Promise<
+  { ok: true; nombre: string; clave: string } | { ok: false; error: string }
+> {
+  const user = await requireUser()
+
+  if (!user) {
+    return { ok: false, error: 'Tenés que iniciar sesión' }
+  }
+
+  const limpio = nombre.trim().replace(/\s+/g, ' ')
+  const base = slugDeNombre(limpio)
+
+  if (limpio.length < 2 || base.length < 2) {
+    return { ok: false, error: 'Poné un nombre para el puesto' }
+  }
+
+  const codigo = await codigoDePuestoLibre(base)
+  const acceso = await claveSinUsar()
+
+  if (!codigo || !acceso) {
+    return { ok: false, error: 'No se pudo generar el código. Intentá de nuevo.' }
+  }
+
+  await basePayload.create({
+    collection: 'puesto',
+    data: {
+      codigo,
+      nombre: limpio,
+      codigoAcceso: acceso.hash,
+      habilitado: false,
+      vistoEn: new Date().toISOString(),
     },
-    sort: '-updatedAt',
-    limit: 1,
-    depth: 1,
     overrideAccess: true,
   })
-  const examen = examenes.docs[0]
 
-  if (!examen || !esFut(examen.fut)) {
-    return null
-  }
+  revalidatePath('/escritorio')
 
-  const categorias = await etiquetasDelTramite(examen.fut)
-
-  return aExamenTablet(examen, examen.fut, categorias)
+  return { ok: true, nombre: limpio, clave: acceso.clave }
 }
 
-export async function registrarPuesto(nombre: string): Promise<
-  { ok: true; codigo: string; nombre: string } | { ok: false; error: string }
-> {
-  const limpio = nombre.trim().replace(/\s+/g, ' ')
-  const codigo = slugDeNombre(limpio)
+export async function canjearCodigoTablet(clave: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const codigo = normalizarCodigoPuesto(clave)
 
-  if (limpio.length < 2 || codigo.length < 2) {
-    return { ok: false, error: 'Poné un nombre para esta tablet' }
+  if (codigo.length !== LARGO_CODIGO_PUESTO) {
+    return { ok: false, error: 'El código no sirve.' }
   }
 
-  const ahora = new Date().toISOString()
-  const existentes = await basePayload.find({
+  const puestos = await basePayload.find({
     collection: 'puesto',
-    where: { codigo: { equals: codigo } },
+    where: { codigoAcceso: { equals: hashCodigoPuesto(codigo, PAYLOAD_SECRET) } },
     limit: 1,
     depth: 0,
     overrideAccess: true,
   })
-  const puesto = existentes.docs[0]
+  const puesto = puestos.docs[0]
 
-  if (puesto) {
-    await basePayload.update({
-      collection: 'puesto',
-      id: puesto.id,
-      data: { nombre: limpio, vistoEn: ahora },
-      overrideAccess: true,
-    })
-  } else {
-    await basePayload.create({
-      collection: 'puesto',
-      data: { codigo, nombre: limpio, vistoEn: ahora },
-      overrideAccess: true,
-    })
+  if (!puesto) {
+    return { ok: false, error: 'El código no sirve.' }
   }
 
-  await guardarPuestoTablet(codigo)
+  await basePayload.update({
+    collection: 'puesto',
+    id: puesto.id,
+    data: {
+      codigoAcceso: null,
+      habilitado: true,
+      vistoEn: new Date().toISOString(),
+    },
+    overrideAccess: true,
+  })
+  await guardarPuestoTablet(puesto.codigo)
+  revalidatePath('/')
 
-  return { ok: true, codigo, nombre: limpio }
+  return { ok: true }
 }
 
-export async function estadoTablet(): Promise<EstadoTablet> {
+export async function deshabilitarPuesto(id: string): Promise<ResultadoAviso> {
+  const user = await requireUser()
+
+  if (!user) {
+    return { ok: false, error: 'Tenés que iniciar sesión' }
+  }
+
+  await basePayload.update({
+    collection: 'puesto',
+    id,
+    data: { habilitado: false, codigoAcceso: null },
+    overrideAccess: true,
+  })
+  revalidatePath('/')
+  revalidatePath('/escritorio')
+
+  return { ok: true, aviso: 'Tablet deshabilitada. Tiene que ingresar un código nuevo.' }
+}
+
+export async function listarPuestosSala(): Promise<PuestoSala[]> {
+  const user = await requireUser()
+
+  if (!user) {
+    return []
+  }
+
+  const puestos = await basePayload.find({
+    collection: 'puesto',
+    sort: 'nombre',
+    limit: 50,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  return puestos.docs.map((puesto) => ({
+    id: puesto.id,
+    nombre: puesto.nombre,
+    habilitado: tabletEstaHabilitada(puesto.habilitado),
+    codigoPendiente: Boolean(puesto.codigoAcceso),
+  }))
+}
+
+export async function puestoDeTabletHabilitada() {
   const codigo = await leerPuestoTablet()
 
   if (!codigo) {
-    return { puesto: null }
+    return null
   }
 
   const puestos = await basePayload.find({
@@ -236,9 +282,31 @@ export async function estadoTablet(): Promise<EstadoTablet> {
   })
   const puesto = puestos.docs[0]
 
-  if (!puesto) {
-    await borrarPuestoTablet()
-    return { puesto: null }
+  if (!puesto || !tabletEstaHabilitada(puesto.habilitado)) {
+    return null
+  }
+
+  return { codigo: puesto.codigo, nombre: puesto.nombre }
+}
+
+export async function estadoTablet(): Promise<EstadoTablet> {
+  const codigo = await leerPuestoTablet()
+
+  if (!codigo) {
+    return { habilitada: false }
+  }
+
+  const puestos = await basePayload.find({
+    collection: 'puesto',
+    where: { codigo: { equals: codigo } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const puesto = puestos.docs[0]
+
+  if (!puesto || !tabletEstaHabilitada(puesto.habilitado)) {
+    return { habilitada: false }
   }
 
   await basePayload.update({
@@ -248,11 +316,7 @@ export async function estadoTablet(): Promise<EstadoTablet> {
     overrideAccess: true,
   })
 
-  return {
-    puesto: puesto.codigo,
-    nombre: puesto.nombre,
-    examen: await examenAsignado(puesto.codigo),
-  }
+  return { habilitada: true, puesto: puesto.codigo, nombre: puesto.nombre }
 }
 
 export async function listarPuestosEnLinea(): Promise<PuestoEnLinea[]> {
@@ -472,44 +536,8 @@ export async function cancelarHabilitacion(fut: string, examenId: string) {
     'habilitado',
     'preparado',
     false,
-    'Habilitación cancelada. La tablet vuelve a la espera.',
+    'Habilitación cancelada.',
   )
-}
-
-export async function entrarAlExamen(): Promise<ResultadoEntrada> {
-  const codigo = await leerPuestoTablet()
-
-  if (!codigo) {
-    return { ok: false, error: 'Esta tablet todavía no tiene puesto.' }
-  }
-
-  const asignado = await examenAsignado(codigo)
-
-  if (!asignado) {
-    return { ok: false, error: 'No hay un examen habilitado en esta tablet.' }
-  }
-
-  if (asignado.fase === 'pausado') {
-    return { ok: false, error: 'El instructor pausó el examen.' }
-  }
-
-  if (asignado.fase === 'habilitado') {
-    await basePayload.update({
-      collection: 'examen',
-      id: asignado.id,
-      data: {
-        fase: 'en_curso',
-        abierto: true,
-        actividadEn: new Date().toISOString(),
-      },
-      overrideAccess: true,
-    })
-  }
-
-  await guardarSesionPostulante(asignado.fut)
-  revalidar(asignado.fut, asignado.tipo)
-
-  return { ok: true, href: asignado.href }
 }
 
 export async function cerrarSesionTablet() {
