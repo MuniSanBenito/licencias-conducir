@@ -2,7 +2,6 @@ import 'dotenv/config'
 
 export const {
   PAYLOAD_SECRET = '',
-  DATABASE_URI = '',
   NODE_ENV,
   R2_ENDPOINT = '',
   R2_ACCESS_KEY_ID = '',
@@ -11,5 +10,11 @@ export const {
   LOCAL_USER_EMAIL = '',
   LOCAL_USER_PASSWORD = '',
 } = process.env
+
+function uriDeBase() {
+  return process.env.DATABASE_URI || process.env.DATABASE_URL || ''
+}
+
+export const DATABASE_URI = uriDeBase()
 
 export const HIDE_API_URL = NODE_ENV === 'production'

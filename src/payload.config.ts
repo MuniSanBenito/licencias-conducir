@@ -45,6 +45,12 @@ function createDatabaseAdapter() {
     })
   }
 
+  if (!DATABASE_URI) {
+    throw new Error(
+      'Falta DATABASE_URI o DATABASE_URL. En Coolify tiene que estar disponible durante el build.',
+    )
+  }
+
   throw new Error('DATABASE_URI tiene que ser mongodb://, mongodb+srv:// o file: para SQLite local')
 }
 

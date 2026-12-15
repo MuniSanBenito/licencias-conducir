@@ -26,7 +26,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG BUILD_MAX_RAM=1536
 ENV NODE_OPTIONS="--no-deprecation --max-old-space-size=${BUILD_MAX_RAM}"
 
-# Coolify inyecta PAYLOAD_SECRET, DATABASE_URL y variables NEXT_PUBLIC_* en este RUN
+# Coolify las pasa como --build-arg solo si están marcadas "Available at Buildtime".
+# Sin ARG, Docker las descarta y el build ve la base vacía.
+ARG PAYLOAD_SECRET
+ARG DATABASE_URI
+ARG DATABASE_URL
+ENV PAYLOAD_SECRET=$PAYLOAD_SECRET
+ENV DATABASE_URI=$DATABASE_URI
+ENV DATABASE_URL=$DATABASE_URL
+
 RUN bun --bun ./node_modules/next/dist/bin/next build
 
 # ---------------------------------------------------------------------------

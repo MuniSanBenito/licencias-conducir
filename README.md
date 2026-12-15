@@ -34,7 +34,7 @@ src/
    bun install
    ```
 2. Configurar `.env` con:
-   - `DATABASE_URI` (`file:./data/local.db` en local, o `mongodb://` / `mongodb+srv://`)
+   - `DATABASE_URI` (`file:./data/local.db` en local, o `mongodb://` / `mongodb+srv://`). Coolify puede llamarla `DATABASE_URL`; el build acepta cualquiera de las dos, y en Coolify tiene que estar disponible durante el build.
    - `PAYLOAD_SECRET`
    - `NEXT_PUBLIC_SERVER_URL`
    - `LOCAL_USER_EMAIL` y `LOCAL_USER_PASSWORD` (solo la base `file:`, para entrar al escritorio y al admin)
