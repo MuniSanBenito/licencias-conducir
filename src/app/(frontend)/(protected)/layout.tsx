@@ -1,17 +1,17 @@
-import { basePayload } from '@/web/libs/payload/server'
+import { sesionActual } from '@/web/libs/payload/sesion'
 import { Navbar } from '@/web/ui/molecules/navbar'
 import { IconBuildingCommunity } from '@tabler/icons-react'
-import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
 import type { PropsWithChildren } from 'react'
 
 export default async function ProtectedLayout({ children }: PropsWithChildren) {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({
-    headers: headersStore,
-  })
+  const auth = await sesionActual()
 
-  if (!auth.user) {
+  if (auth.user?.collection === 'dev') {
+    redirect('/admin', RedirectType.replace)
+  }
+
+  if (auth.user?.collection !== 'usuario') {
     redirect('/login', RedirectType.replace)
   }
 

@@ -2,8 +2,8 @@
 
 import { PAYLOAD_SECRET } from '@/config'
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 import { basePayload } from '@/web/libs/payload/server'
+import { usuarioEvaluador } from '@/web/libs/payload/sesion'
 import {
   generarCodigoPuesto,
   hashCodigoPuesto,
@@ -52,10 +52,7 @@ function revalidar(fut: string, tipo: string) {
 }
 
 async function requireUser() {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({ headers: headersStore })
-
-  return auth.user
+  return usuarioEvaluador()
 }
 
 async function tramitePorCodigo(futCodigo: string) {

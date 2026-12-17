@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { soloAdminDev } from '../access'
 
 export const Usuario: CollectionConfig = {
   slug: 'usuario',
@@ -8,12 +9,17 @@ export const Usuario: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'email',
-    description: 'Usuarios del sistema con autenticación. Gestiona acceso al panel administrativo',
+    group: 'Acceso',
+    description: 'Evaluadores del escritorio. Los crea un administrador desde este panel.',
   },
   auth: true,
   trash: true,
-  fields: [
-    // Email added by default
-    // Add more fields as needed
-  ],
+  access: {
+    create: soloAdminDev,
+    read: soloAdminDev,
+    update: soloAdminDev,
+    delete: soloAdminDev,
+    unlock: soloAdminDev,
+  },
+  fields: [],
 }

@@ -1,5 +1,4 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb'
-import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { payloadCloudPlugin } from '@payloadcms/payload-cloud'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
@@ -10,7 +9,6 @@ import { fileURLToPath } from 'url'
 import { DATABASE_URI, PAYLOAD_SECRET } from './config'
 import { DISPLAY_DATE_FORMAT } from './constants/fechas'
 import { asegurarCategoriasExamen } from './exams/categorias-examen'
-import { asegurarDatosLocales } from './exams/datos-locales'
 import { Archivo } from './payload/collections/archivo'
 import { Ciudadano } from './payload/collections/ciudadano'
 import { DiaInhabil } from './payload/collections/dia-inhabil'
@@ -37,21 +35,13 @@ function createDatabaseAdapter() {
     return mongooseAdapter({ url: DATABASE_URI })
   }
 
-  if (DATABASE_URI.startsWith('file:')) {
-    return sqliteAdapter({
-      client: { url: DATABASE_URI },
-      idType: 'uuid',
-      push: process.env.NODE_ENV !== 'production',
-    })
-  }
-
   if (!DATABASE_URI) {
     throw new Error(
       'Falta DATABASE_URI o DATABASE_URL. En Coolify tiene que estar disponible durante el build.',
     )
   }
 
-  throw new Error('DATABASE_URI tiene que ser mongodb://, mongodb+srv:// o file: para SQLite local')
+  throw new Error('DATABASE_URI tiene que ser mongodb:// o mongodb+srv://')
 }
 
 export default buildConfig({
@@ -100,7 +90,6 @@ export default buildConfig({
   plugins: storagePlugin ? [payloadCloudPlugin(), storagePlugin] : [payloadCloudPlugin()],
   onInit: async function alIniciar(payload: Payload) {
     await asegurarCategoriasExamen(payload)
-    await asegurarDatosLocales(payload)
   },
   i18n: {
     fallbackLanguage: 'es',

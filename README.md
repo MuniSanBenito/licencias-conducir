@@ -7,7 +7,7 @@ Proyecto enfocado en un **MVP de turnero** para el área de Licencias. El alcanc
 
 - **Turnero**: agenda operativa de curso y psicofísico. El código sigue en el repo.
 - **Exámenes teóricos**: el FUT es el identificador único del trámite y es solo un número. Las categorías a rendir (`motos`, `autos`, `otros`) son selección múltiple. El primer examen incluye las preguntas generales y las de cada categoría elegida. El personal genera un código de un solo uso para cada tablet. Al usarlo, esa tablet queda habilitada hasta que la deshabiliten. Ahí la persona carga FUT, DNI, nombre, apellido y categorías y empieza el examen. Si el FUT ya existe, esos datos tienen que coincidir y las categorías de esa pantalla no lo cambian. El examen nace preparado y pasa a en curso al identificarse. Las preguntas obligatorias no se pueden dejar en blanco. El resto puede quedar en blanco, con aviso, y cuenta como no acertado. Las respuestas se guardan solas y se recuperan si la tablet se recarga. El instructor puede pausar y reanudar. Al enviar, la tablet sigue habilitada y deja de mostrar los datos de la persona. La entrega original y su nota quedan aparte de la corrección. El instructor puede corregir cualquier respuesta, también una clave, y queda registrado el valor anterior, el nuevo, el motivo, el responsable y la fecha. El 80 % es orientativo: si la decisión se aparta, hay que justificarla. Una clave incorrecta o en blanco impide aprobar hasta que se corrija. Cada FUT arranca con un solo examen. Si ese examen ya fue presentado y faltó una categoría, el evaluador suma un examen nuevo, solo con esa categoría, y el presentado no cambia. El papel sigue como respaldo hasta que el municipio compare, en un piloto, los tiempos de preparación y corrección, las diferencias de nota y si se pierde alguna respuesta.
-- **Local**: para pruebas, `DATABASE_URI=file:./data/local.db` usa SQLite. No hace falta Mongo ni storage remoto. El usuario local sale de `LOCAL_USER_EMAIL` y `LOCAL_USER_PASSWORD` en `.env`.
+- **Acceso**: hay dos cuentas distintas. El administrador entra a `/admin` (colección Dev). El evaluador entra a `/login` y usa el escritorio (colección Usuario). El primer administrador se crea al abrir `/admin` con la base vacía. Desde ahí, en Usuarios, se dan de alta los evaluadores. Un evaluador no entra al panel ni puede crear cuentas.
 
 ## Stack y Arquitectura
 
@@ -15,7 +15,7 @@ Proyecto enfocado en un **MVP de turnero** para el área de Licencias. El alcanc
 - **CMS**: Payload CMS 3.0
 - **Lenguaje**: TypeScript
 - **UI**: daisyUI + Tailwind CSS (solo para layout)
-- **Base de datos**: MongoDB en el entorno municipal. SQLite (`file:`) para pruebas locales.
+- **Base de datos**: MongoDB (`mongodb://` o `mongodb+srv://`).
 - **Runtime**: Bun
 
 ```text
@@ -34,14 +34,14 @@ src/
    bun install
    ```
 2. Configurar `.env` con:
-   - `DATABASE_URI` (`file:./data/local.db` en local, o `mongodb://` / `mongodb+srv://`). Coolify puede llamarla `DATABASE_URL`; el build acepta cualquiera de las dos, y en Coolify tiene que estar disponible durante el build.
+   - `DATABASE_URI` (`mongodb://` o `mongodb+srv://`). Es la única variable que usa la app. Si Coolify la inyecta como `DATABASE_URL`, también se acepta, y tiene que estar disponible durante el build.
    - `PAYLOAD_SECRET`
    - `NEXT_PUBLIC_SERVER_URL`
-   - `LOCAL_USER_EMAIL` y `LOCAL_USER_PASSWORD` (solo la base `file:`, para entrar al escritorio y al admin)
 3. Levantar entorno de desarrollo:
    ```bash
    bun dev
    ```
+4. Abrir `/admin`. Si la base no tiene administradores, Payload pide crear el primero. Con esa cuenta, en Usuarios, crear el evaluador que va a entrar por `/login`.
 
 ## Convenciones y Reglas
 

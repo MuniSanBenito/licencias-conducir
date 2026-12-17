@@ -1,7 +1,6 @@
-import { basePayload } from '@/web/libs/payload/server'
+import { sesionActual } from '@/web/libs/payload/sesion'
 import { LoginPage } from '@/web/ui/templates/login-page'
 import type { Metadata } from 'next'
-import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
 
 export const metadata: Metadata = {
@@ -11,13 +10,14 @@ export const metadata: Metadata = {
 }
 
 export default async function Page() {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({
-    headers: headersStore,
-  })
+  const auth = await sesionActual()
 
-  if (auth.user) {
-    redirect('/', RedirectType.replace)
+  if (auth.user?.collection === 'dev') {
+    redirect('/admin', RedirectType.replace)
+  }
+
+  if (auth.user?.collection === 'usuario') {
+    redirect('/escritorio', RedirectType.replace)
   }
 
   return <LoginPage />

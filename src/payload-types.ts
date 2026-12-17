@@ -165,7 +165,7 @@ export interface UsuarioAuthOperations {
   };
 }
 /**
- * Colección de desarrollo para testing y pruebas
+ * Administradores del panel. El primero se crea al abrir /admin con la base vacía. Desde acá se dan de alta los evaluadores.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "dev".
@@ -215,7 +215,7 @@ export interface Archivo {
   focalY?: number | null;
 }
 /**
- * Usuarios del sistema con autenticación. Gestiona acceso al panel administrativo
+ * Evaluadores del escritorio. Los crea un administrador desde este panel.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usuario".

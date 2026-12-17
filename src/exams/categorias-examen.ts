@@ -63,8 +63,74 @@ export async function listarCategoriasCon(payload: Payload, req?: PayloadRequest
   return categorias
 }
 
-export async function asegurarCategoriasExamen(payload: Payload) {
-  for (const categoria of CATALOGO_INICIAL) {
+let siembraEnCurso: Promise<void> | undefined
+
+function textosDeError(error: unknown) {
+  const textos: string[] = []
+
+  if (error instanceof Error) {
+    textos.push(error.message)
+  }
+
+  if (!error || typeof error !== 'object') {
+    return textos
+  }
+
+  const detalle = error as {
+    data?: { errors?: { message?: string }[] }
+    errors?: { message?: string }[]
+  }
+
+  for (const campo of detalle.errors ?? []) {
+    if (campo.message) {
+      textos.push(campo.message)
+    }
+  }
+
+  for (const campo of detalle.data?.errors ?? []) {
+    if (campo.message) {
+      textos.push(campo.message)
+    }
+  }
+
+  return textos
+}
+
+function esConflictoDeArranque(error: unknown) {
+  const texto = textosDeError(error).join(' ')
+
+  return (
+    texto.includes('already in use') ||
+    texto.includes('WriteConflict') ||
+    texto.includes('LockTimeout') ||
+    texto.includes('Unable to acquire') ||
+    texto.includes('Please retry')
+  )
+}
+
+function esDuplicado(error: unknown) {
+  const texto = textosDeError(error).join(' ').toLowerCase()
+
+  return (
+    texto.includes('único') ||
+    texto.includes('unique') ||
+    texto.includes('e11000') ||
+    texto.includes('duplicate')
+  )
+}
+
+async function asegurarIndiceSlug(payload: Payload) {
+  try {
+    const modelo = payload.db.collections['categoria-examen']
+    await modelo.collection.createIndex({ slug: 1 }, { unique: true })
+  } catch {
+    // Con copias ya guardadas Mongo no puede crear el índice.
+    // El próximo arranque, después de borrarlas, lo crea.
+  }
+}
+
+async function crearCategoriaInicial(payload: Payload, categoria: (typeof CATALOGO_INICIAL)[number]) {
+  for (let intento = 1; intento <= 8; intento += 1) {
     const existente = await payload.find({
       collection: 'categoria-examen',
       where: { slug: { equals: categoria.slug } },
@@ -74,22 +140,55 @@ export async function asegurarCategoriasExamen(payload: Payload) {
     })
 
     if (existente.totalDocs > 0) {
-      continue
+      return
     }
 
-    await payload.create({
-      collection: 'categoria-examen',
-      data: {
-        slug: categoria.slug,
-        nombre: categoria.nombre,
-        cantidad: categoria.cantidad,
-        siempre: categoria.siempre,
-        orden: categoria.orden,
-        activa: true,
-      },
-      overrideAccess: true,
+    try {
+      await payload.create({
+        collection: 'categoria-examen',
+        data: {
+          slug: categoria.slug,
+          nombre: categoria.nombre,
+          cantidad: categoria.cantidad,
+          siempre: categoria.siempre,
+          orden: categoria.orden,
+          activa: true,
+        },
+        overrideAccess: true,
+      })
+      return
+    } catch (error) {
+      if (esDuplicado(error)) {
+        return
+      }
+
+      if (!esConflictoDeArranque(error) || intento === 8) {
+        throw error
+      }
+
+      await new Promise(function esperar(resolver) {
+        setTimeout(resolver, 150 * intento)
+      })
+    }
+  }
+}
+
+async function sembrarCategorias(payload: Payload) {
+  await asegurarIndiceSlug(payload)
+
+  for (const categoria of CATALOGO_INICIAL) {
+    await crearCategoriaInicial(payload, categoria)
+  }
+}
+
+export function asegurarCategoriasExamen(payload: Payload) {
+  if (!siembraEnCurso) {
+    siembraEnCurso = sembrarCategorias(payload).finally(function liberar() {
+      siembraEnCurso = undefined
     })
   }
+
+  return siembraEnCurso
 }
 
 export async function estadoCategoria(payload: Payload, slug: string, req?: PayloadRequest) {

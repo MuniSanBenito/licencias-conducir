@@ -1,18 +1,17 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 import { basePayload } from '@/web/libs/payload/server'
+import { usuarioEvaluador } from '@/web/libs/payload/sesion'
 import { listarCategoriasCon } from './categorias-examen'
 import { esSlugCategoria, slugDeNombre } from './reglas'
 
 type ResultadoGuardado = { ok: true } | { ok: false; error: string }
 
 export async function guardarCategoriaExamen(formData: FormData): Promise<ResultadoGuardado> {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({ headers: headersStore })
+  const user = await usuarioEvaluador()
 
-  if (!auth.user) {
+  if (!user) {
     return { ok: false, error: 'Tenés que iniciar sesión' }
   }
 
@@ -50,7 +49,7 @@ export async function guardarCategoriaExamen(formData: FormData): Promise<Result
         id,
         data,
         overrideAccess: false,
-        user: auth.user,
+        user,
       })
     } else {
       const slug = slugDeNombre(nombre)
@@ -71,7 +70,7 @@ export async function guardarCategoriaExamen(formData: FormData): Promise<Result
         collection: 'categoria-examen',
         data: { ...data, slug },
         overrideAccess: false,
-        user: auth.user,
+        user,
       })
     }
   } catch (error) {

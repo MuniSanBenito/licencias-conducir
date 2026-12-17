@@ -7,11 +7,10 @@ export const {
   R2_ACCESS_KEY_ID = '',
   R2_SECRET_ACCESS_KEY = '',
   R2_BUCKET = '',
-  LOCAL_USER_EMAIL = '',
-  LOCAL_USER_PASSWORD = '',
 } = process.env
 
 function uriDeBase() {
+  // Coolify inyecta la conexión como DATABASE_URL. El resto de la app lee DATABASE_URI.
   return process.env.DATABASE_URI || process.env.DATABASE_URL || ''
 }
 

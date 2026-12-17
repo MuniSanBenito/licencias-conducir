@@ -1,8 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 import { basePayload } from '@/web/libs/payload/server'
+import { usuarioEvaluador } from '@/web/libs/payload/sesion'
 import type { Examan } from '@/payload-types'
 import { AVISO_CATEGORIA_FALTANTE, planificarCategoriasFaltantes } from './categoria-faltante'
 import { listarCategoriasCon } from './categorias-examen'
@@ -86,10 +86,7 @@ type ExamenCargado =
   | { ok: false; error: string }
 
 async function requireUser() {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({ headers: headersStore })
-
-  return auth.user
+  return usuarioEvaluador()
 }
 
 function mensajeDeError(error: unknown) {

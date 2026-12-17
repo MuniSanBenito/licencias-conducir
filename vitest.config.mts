@@ -6,8 +6,30 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 export default defineConfig({
   plugins: [tsconfigPaths()],
   test: {
-    environment: 'jsdom',
-    setupFiles: ['./vitest.setup.ts'],
-    include: ['tests/int/**/*.int.spec.ts', 'tests/int/**/*.int.spec.tsx'],
+    globalSetup: ['./vitest.global-setup.ts'],
+    projects: [
+      {
+        extends: true,
+        plugins: [tsconfigPaths()],
+        test: {
+          name: 'unit',
+          environment: 'jsdom',
+          setupFiles: ['./vitest.setup.ts'],
+          include: ['tests/int/**/*.int.spec.ts', 'tests/int/**/*.int.spec.tsx'],
+          exclude: ['tests/int/api.int.spec.ts'],
+        },
+      },
+      {
+        extends: true,
+        plugins: [tsconfigPaths()],
+        test: {
+          name: 'db',
+          environment: 'node',
+          setupFiles: ['./vitest.setup.ts'],
+          include: ['tests/int/api.int.spec.ts'],
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 })

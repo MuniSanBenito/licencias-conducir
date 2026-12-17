@@ -1,8 +1,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
 import { basePayload } from '@/web/libs/payload/server'
+import { usuarioEvaluador } from '@/web/libs/payload/sesion'
 import { listarCategoriasCon } from './categorias-examen'
 import { esSlugCategoria } from './reglas'
 import { validarOpcionesBanco, type OpcionBancoInput } from './preguntas-banco'
@@ -55,10 +55,9 @@ function leerOpciones(valor: FormDataEntryValue | null) {
 }
 
 export async function guardarPreguntaBanco(formData: FormData): Promise<ResultadoGuardado> {
-  const headersStore = await headers()
-  const auth = await basePayload.auth({ headers: headersStore })
+  const user = await usuarioEvaluador()
 
-  if (!auth.user) {
+  if (!user) {
     return { ok: false, error: 'Tenés que iniciar sesión' }
   }
 
@@ -110,7 +109,7 @@ export async function guardarPreguntaBanco(formData: FormData): Promise<Resultad
         size: archivo.size,
       },
       overrideAccess: false,
-      user: auth.user,
+      user,
     })
     imagenId = creada.id
   }
@@ -131,14 +130,14 @@ export async function guardarPreguntaBanco(formData: FormData): Promise<Resultad
         id,
         data,
         overrideAccess: false,
-        user: auth.user,
+        user,
       })
     } else {
       await basePayload.create({
         collection: 'pregunta',
         data,
         overrideAccess: false,
-        user: auth.user,
+        user,
       })
     }
   } catch (error) {
