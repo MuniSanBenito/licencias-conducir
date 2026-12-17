@@ -16,7 +16,7 @@ export function PortalPostulante({ children, amplio = false }: PortalPostulanteP
         <section className={twJoin('mx-auto flex w-full items-center justify-between gap-4 px-6 py-4 lg:px-8', ancho)}>
           <p className="font-bold">Licencias San Benito</p>
           {/* /escritorio rebota a /login si no hay sesión de evaluador (layout protegido). */}
-          <Link className="btn btn-outline" href="/escritorio">
+          <Link className="btn btn-primary" href="/escritorio">
             <IconLogin size={20} aria-hidden="true" />
             Ingreso evaluador
           </Link>
