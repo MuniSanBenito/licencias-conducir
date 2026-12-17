@@ -1,3 +1,4 @@
+import { Icon } from '@/payload/brand/icon'
 import { IconLogin } from '@tabler/icons-react'
 import Link from 'next/link'
 import type { PropsWithChildren } from 'react'
@@ -14,7 +15,10 @@ export function PortalPostulante({ children, amplio = false }: PortalPostulanteP
     <main className="bg-base-200 min-h-screen">
       <header className="bg-neutral text-neutral-content">
         <section className={twJoin('mx-auto flex w-full items-center justify-between gap-4 px-6 py-4 lg:px-8', ancho)}>
-          <p className="font-bold">Licencias San Benito</p>
+          <section className="flex items-center gap-3">
+            <Icon size={40} alt="" />
+            <p className="font-bold">Licencias San Benito</p>
+          </section>
           {/* /escritorio rebota a /login si no hay sesión de evaluador (layout protegido). */}
           <Link className="btn btn-primary" href="/escritorio">
             <IconLogin size={20} aria-hidden="true" />

@@ -69,8 +69,8 @@ export function Navbar() {
           })}
         </ul>
       </nav>
-      <button onClick={handleClickLogout} className="btn btn-ghost mx-3 mb-3">
-        <IconLogout size={20} />
+      <button onClick={handleClickLogout} className="btn btn-neutral mx-3 mb-3">
+        <IconLogout size={20} aria-hidden="true" />
         Cerrar Sesión
       </button>
     </>

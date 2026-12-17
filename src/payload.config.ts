@@ -2,13 +2,12 @@ import { mongooseAdapter } from '@payloadcms/db-mongodb'
 import { payloadCloudPlugin } from '@payloadcms/payload-cloud'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
-import { buildConfig, type Payload } from 'payload'
+import { buildConfig } from 'payload'
 import { es } from 'payload/i18n/es'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 import { DATABASE_URI, PAYLOAD_SECRET } from './config'
 import { DISPLAY_DATE_FORMAT } from './constants/fechas'
-import { asegurarCategoriasExamen } from './exams/categorias-examen'
 import { Archivo } from './payload/collections/archivo'
 import { Ciudadano } from './payload/collections/ciudadano'
 import { DiaInhabil } from './payload/collections/dia-inhabil'
@@ -88,9 +87,6 @@ export default buildConfig({
   db: createDatabaseAdapter(),
   sharp,
   plugins: storagePlugin ? [payloadCloudPlugin(), storagePlugin] : [payloadCloudPlugin()],
-  onInit: async function alIniciar(payload: Payload) {
-    await asegurarCategoriasExamen(payload)
-  },
   i18n: {
     fallbackLanguage: 'es',
     supportedLanguages: {

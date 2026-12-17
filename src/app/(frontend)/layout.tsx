@@ -9,6 +9,9 @@ export const metadata = {
   },
   description:
     'Sistema de gestión de licencias de conducir de la Municipalidad de San Benito, Entre Ríos.',
+  icons: {
+    icon: '/icon.webp',
+  },
 }
 
 export default function RootLayout({ children }: PropsWithChildren) {

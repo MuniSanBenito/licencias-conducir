@@ -8,5 +8,5 @@ interface Props {
   height?: number
 }
 export function Logo({ height = HEIGHT }: Props = {}) {
-  return <Image src="/logo.webp" alt="Logo San Benito" height={height} width={height * ASPECT} />
+  return <Image priority src="/logo.webp" alt="Logo San Benito" height={height} width={height * ASPECT} />
 }

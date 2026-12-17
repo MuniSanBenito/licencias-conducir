@@ -1,5 +1,11 @@
 import Image from 'next/image'
 
-export function Icon() {
-  return <Image src="/icon.webp" alt="Logo San Benito" height={16} width={16} />
+interface Props {
+  size?: number
+  alt?: string
+  className?: string
+}
+
+export function Icon({ size = 16, alt = 'Logo San Benito', className }: Props = {}) {
+  return <Image src="/icon.webp" alt={alt} height={size} width={size} className={className} />
 }

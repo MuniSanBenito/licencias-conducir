@@ -1,6 +1,6 @@
+import { Icon } from '@/payload/brand/icon'
 import { sesionActual } from '@/web/libs/payload/sesion'
 import { Navbar } from '@/web/ui/molecules/navbar'
-import { IconBuildingCommunity } from '@tabler/icons-react'
 import { redirect, RedirectType } from 'next/navigation'
 import type { PropsWithChildren } from 'react'
 
@@ -30,7 +30,7 @@ export default async function ProtectedLayout({ children }: PropsWithChildren) {
         <label htmlFor="protected-drawer" aria-label="Cerrar sidebar" className="drawer-overlay" />
         <section className="menu bg-neutral text-neutral-content flex min-h-full w-60 flex-col p-0">
           <header className="border-b border-white/15 p-6 text-center">
-            <IconBuildingCommunity size={32} className="mx-auto mb-1" />
+            <Icon size={64} alt="" className="mx-auto mb-2" />
             <p className="text-xs font-bold tracking-wider uppercase">Licencias</p>
             <p className="mt-1 text-[11px] opacity-80">San Benito · Entre Ríos</p>
           </header>

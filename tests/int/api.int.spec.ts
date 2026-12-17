@@ -1,5 +1,3 @@
-import { asegurarCategoriasExamen } from '@/exams/categorias-examen'
-import { CATALOGO_INICIAL } from '@/exams/reglas'
 import config from '@/payload.config'
 import {
   createLocalReq,
@@ -124,54 +122,4 @@ describe('acceso de cuentas', () => {
   })
 })
 
-describe('siembra de categorías', () => {
-  beforeAll(async () => {
-    const payloadConfig = await config
-    payload = await getPayload({ config: payloadConfig })
-  })
-
-  it('cuatro siembras en paralelo dejan una categoría por slug', async () => {
-    await payload.delete({
-      collection: 'categoria-examen',
-      where: { slug: { exists: true } },
-      overrideAccess: true,
-    })
-
-    await Promise.all([
-      asegurarCategoriasExamen(payload),
-      asegurarCategoriasExamen(payload),
-      asegurarCategoriasExamen(payload),
-      asegurarCategoriasExamen(payload),
-    ])
-
-    const resultado = await payload.find({
-      collection: 'categoria-examen',
-      limit: 50,
-      overrideAccess: true,
-    })
-
-    for (const categoria of CATALOGO_INICIAL) {
-      const coinciden = resultado.docs.filter(function misma(doc) {
-        return doc.slug === categoria.slug
-      })
-
-      expect(coinciden).toHaveLength(1)
-    }
-  })
-
-  it('una segunda siembra no agrega categorías', async () => {
-    const antes = await payload.count({
-      collection: 'categoria-examen',
-      overrideAccess: true,
-    })
-
-    await asegurarCategoriasExamen(payload)
-
-    const despues = await payload.count({
-      collection: 'categoria-examen',
-      overrideAccess: true,
-    })
-
-    expect(despues.totalDocs).toBe(antes.totalDocs)
-  })
-})
+// Sin siembra automática: las categorías del examen las carga el evaluador manualmente.
