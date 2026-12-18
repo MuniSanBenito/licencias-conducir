@@ -185,7 +185,25 @@ describe('exámenes según la categoría del FUT', () => {
     ).toBe(false)
   })
 
-  it('rechaza el apellido que no coincide', () => {
+  it('con DNI guardado, el nombre y el apellido no bloquean si el DNI coincide', () => {
+    expect(
+      coincidenDatosPostulante(
+        { nombre: 'Ana', apellido: 'Perez', dni: '30111222' },
+        { nombre: 'Ana Maria', apellido: 'Peres', dni: '30111222' },
+      ),
+    ).toBe(true)
+  })
+
+  it('sin DNI guardado, las tildes del nombre y el apellido no bloquean', () => {
+    expect(
+      coincidenDatosPostulante(
+        { nombre: 'María', apellido: 'Pérez', dni: null },
+        { nombre: 'maria', apellido: 'perez', dni: '30111222' },
+      ),
+    ).toBe(true)
+  })
+
+  it('sin DNI guardado, rechaza el apellido que no coincide', () => {
     expect(
       coincidenDatosPostulante(
         { nombre: 'Ana', apellido: 'Perez', dni: null },

@@ -16,6 +16,7 @@ type Valores = {
   dni: string
   apellido: string
   nombre: string
+  domicilio: string
   categorias: string[]
 }
 
@@ -32,7 +33,7 @@ export function IdentificarPostulanteForm({
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Valores>({
-    defaultValues: { fut: '', dni: '', apellido: '', nombre: '', categorias: [] },
+    defaultValues: { fut: '', dni: '', apellido: '', nombre: '', domicilio: '', categorias: [] },
   })
 
   const enviar = handleSubmit(async (data) => {
@@ -41,6 +42,7 @@ export function IdentificarPostulanteForm({
       dni: data.dni,
       apellido: data.apellido,
       nombre: data.nombre,
+      domicilio: data.domicilio,
       categorias: Array.isArray(data.categorias) ? data.categorias : [],
     })
 
@@ -59,8 +61,8 @@ export function IdentificarPostulanteForm({
           <h2 className="text-xl font-bold">Empezar el examen</h2>
           <p className="mt-2 text-sm leading-relaxed opacity-70">
             Tablet habilitada: {nombrePuesto}. Si el FUT es nuevo, elegí al menos una categoría. El examen incluye esas
-            preguntas y las generales. Si el FUT ya existe, el nombre, el apellido y el DNI tienen que coincidir. Las
-            categorías de esta pantalla no lo cambian.
+            preguntas y las generales. Si el FUT ya existe, tiene que coincidir el DNI. Las categorías de esta
+            pantalla no lo cambian.
           </p>
         </header>
         <label className="fieldset-legend" htmlFor="fut">
@@ -127,6 +129,24 @@ export function IdentificarPostulanteForm({
         {errors.nombre ? (
           <p role="alert" className="text-error text-sm">
             {errors.nombre.message}
+          </p>
+        ) : null}
+        <label className="fieldset-legend" htmlFor="domicilio">
+          Domicilio
+        </label>
+        <input
+          id="domicilio"
+          className="input input-bordered w-full"
+          autoComplete="street-address"
+          aria-invalid={errors.domicilio ? true : undefined}
+          {...register('domicilio', {
+            required: 'Ingresá el domicilio',
+            minLength: { value: 2, message: 'Ingresá el domicilio' },
+          })}
+        />
+        {errors.domicilio ? (
+          <p role="alert" className="text-error text-sm">
+            {errors.domicilio.message}
           </p>
         ) : null}
         <fieldset className="fieldset">

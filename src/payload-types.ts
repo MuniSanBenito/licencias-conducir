@@ -342,6 +342,7 @@ export interface Fut {
   dni?: string | null;
   apellido: string;
   nombre: string;
+  domicilio?: string | null;
   categorias: ('motos' | 'autos' | 'otros')[];
   updatedAt: string;
   createdAt: string;
@@ -821,6 +822,7 @@ export interface FutSelect<T extends boolean = true> {
   dni?: T;
   apellido?: T;
   nombre?: T;
+  domicilio?: T;
   categorias?: T;
   updatedAt?: T;
   createdAt?: T;

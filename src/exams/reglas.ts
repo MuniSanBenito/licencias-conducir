@@ -334,25 +334,30 @@ export function normalizarDni(value: string): string {
 }
 
 export function normalizarNombre(value: string): string {
-  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es')
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('es')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
 }
 
 export function coincidenDatosPostulante(
   guardado: { nombre: string; apellido: string; dni?: string | null },
   ingresado: { nombre: string; apellido: string; dni: string },
 ) {
+  // Con DNI guardado, solo el DNI tiene que coincidir: el nombre y el apellido
+  // pueden variar por tildes o errores de carga y no deben bloquear el ingreso.
+  if (guardado.dni) {
+    return guardado.dni === ingresado.dni
+  }
+
+  // Sin DNI guardado no hay un dato fuerte para cotejar, así que se mantiene
+  // nombre y apellido como respaldo hasta que la tablet complete el DNI.
   const mismoNombre = normalizarNombre(guardado.nombre) === normalizarNombre(ingresado.nombre)
   const mismoApellido = normalizarNombre(guardado.apellido) === normalizarNombre(ingresado.apellido)
 
-  if (!mismoNombre || !mismoApellido) {
-    return false
-  }
-
-  if (!guardado.dni) {
-    return true
-  }
-
-  return guardado.dni === ingresado.dni
+  return mismoNombre && mismoApellido
 }
 
 export function calcularResultado(respuestas: number[], correctas: number[]) {

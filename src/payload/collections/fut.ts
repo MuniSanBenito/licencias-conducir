@@ -94,7 +94,7 @@ export const Fut: CollectionConfig = {
     useAsTitle: 'fut',
     group: 'Exámenes',
     description: 'Formulario único. Identifica el trámite y define qué exámenes se generan.',
-    defaultColumns: ['fut', 'dni', 'apellido', 'nombre', 'categorias'],
+    defaultColumns: ['fut', 'dni', 'apellido', 'nombre', 'domicilio', 'categorias'],
   },
   access: {
     read: soloAutenticados,
@@ -150,6 +150,14 @@ export const Fut: CollectionConfig = {
         { name: 'apellido', type: 'text', required: true },
         { name: 'nombre', type: 'text', required: true },
       ],
+    },
+    {
+      // Se carga en la tablet al identificarse. No es obligatorio en el
+      // esquema porque el alta desde escritorio no lo pide y los FUT
+      // anteriores a este campo no tienen domicilio guardado.
+      name: 'domicilio',
+      type: 'text',
+      label: 'Domicilio',
     },
     {
       name: 'categorias',

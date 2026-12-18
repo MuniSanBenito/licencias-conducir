@@ -70,6 +70,7 @@ type IdentificarInput = {
   dni: string
   nombre: string
   apellido: string
+  domicilio?: string
   categorias?: string[]
 }
 
@@ -340,6 +341,7 @@ export async function identificarPostulante(input: IdentificarInput): Promise<Re
   const dni = normalizarDni(input.dni)
   const nombre = input.nombre.trim()
   const apellido = input.apellido.trim()
+  const domicilio = (input.domicilio ?? '').trim()
 
   if (!FUT_PATTERN.test(fut)) {
     return { ok: false, error: MENSAJE_FUT }
@@ -351,6 +353,10 @@ export async function identificarPostulante(input: IdentificarInput): Promise<Re
 
   if (nombre.length < 2 || apellido.length < 2) {
     return { ok: false, error: 'Nombre y apellido son obligatorios' }
+  }
+
+  if (domicilio.length < 2) {
+    return { ok: false, error: 'Ingresá el domicilio' }
   }
 
   const puesto = await puestoDeTabletHabilitada()
@@ -391,6 +397,7 @@ export async function identificarPostulante(input: IdentificarInput): Promise<Re
           dni,
           nombre,
           apellido,
+          domicilio,
           categorias: slugsDeFut(categorias),
         },
         overrideAccess: true,
@@ -399,13 +406,27 @@ export async function identificarPostulante(input: IdentificarInput): Promise<Re
       console.error(error)
       return { ok: false, error: mensajeDeError(error) }
     }
-  } else if (doc && !doc.dni) {
-    await basePayload.update({
-      collection: 'fut',
-      id: doc.id,
-      data: { dni },
-      overrideAccess: true,
-    })
+  } else if (doc) {
+    // El domicilio cargado no bloquea ni pisa el guardado: solo completa
+    // lo que falte (DNI en FUT antiguos, domicilio si todavía no estaba).
+    const datos: { dni?: string; domicilio?: string } = {}
+
+    if (!doc.dni) {
+      datos.dni = dni
+    }
+
+    if (!doc.domicilio && domicilio) {
+      datos.domicilio = domicilio
+    }
+
+    if (Object.keys(datos).length > 0) {
+      await basePayload.update({
+        collection: 'fut',
+        id: doc.id,
+        data: datos,
+        overrideAccess: true,
+      })
+    }
   }
 
   const guardado = doc
