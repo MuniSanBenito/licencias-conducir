@@ -226,6 +226,7 @@ export async function buscarFut(codigo: string): Promise<FutVista | null> {
       id: examen.id,
       tipo: examen.tipo,
       estado: estadoExamen(examen.estado),
+      numeroTeorico: typeof examen.numeroTeorico === 'number' ? examen.numeroTeorico : null,
       puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
       aprobado: examen.aprobado === true,
       abierto: examenEstaAbierto(examen.abierto),
@@ -307,6 +308,7 @@ export async function obtenerExamen(codigo: string, tipo: string): Promise<Exame
     fut: fut.fut,
     tipo: examen.tipo,
     estado: estadoExamen(examen.estado),
+    numeroTeorico: typeof examen.numeroTeorico === 'number' ? examen.numeroTeorico : null,
     puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
     aprobado: examen.aprobado === true,
     abierto: examenEstaAbierto(examen.abierto),
@@ -384,6 +386,7 @@ export async function obtenerExamenParaCorregir(
     fut: fut.fut,
     tipo: examen.tipo,
     estado: estadoExamen(examen.estado),
+    numeroTeorico: typeof examen.numeroTeorico === 'number' ? examen.numeroTeorico : null,
     puntaje: typeof examen.puntaje === 'number' ? examen.puntaje : null,
     aprobado: examen.aprobado === true,
     abierto: examenEstaAbierto(examen.abierto),
@@ -602,12 +605,15 @@ export async function obtenerExamenUnificado(codigo: string): Promise<ExamenCorr
   }
 
   const grupo = agruparPorFut(partes)[0]
+  const base = resultado.docs.find(function esLaBase(doc) { return doc.id === grupo.id })
 
   return {
     id: grupo.id,
     fut: fut.fut,
     tipo: TIPO_EXAMEN_UNICO,
     estado: grupo.estado,
+    numeroTeorico:
+      base && typeof base.numeroTeorico === 'number' ? base.numeroTeorico : null,
     puntaje: null,
     aprobado: grupo.aprobado,
     abierto,

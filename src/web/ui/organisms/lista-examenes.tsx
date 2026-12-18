@@ -78,6 +78,9 @@ export function ListaExamenes({
                 {unSoloExamen ? <p className="mt-2">Categorías: {etiquetasTipos(adentro, nombres)}</p> : null}
               </header>
               <section className="flex items-center gap-3">
+                {examen.numeroTeorico !== null ? (
+                  <p className="badge badge-neutral">N° {examen.numeroTeorico}</p>
+                ) : null}
                 <p className={twJoin('badge', cerrado ? 'badge-ghost' : claseEstado(examen))}>
                   {cerrado ? 'Cerrado' : textoEstado(examen)}
                 </p>

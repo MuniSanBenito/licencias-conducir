@@ -20,6 +20,7 @@ type CorregirValues = {
 
 type CorregirExamenFormProps = {
   fut: string
+  numeroTeorico: number | null
   preguntas: PreguntaCorreccion[]
   decision: boolean | null
   entregaConservada: boolean
@@ -112,6 +113,7 @@ function cantidadIncorrectas(
 
 export function CorregirExamenForm({
   fut,
+  numeroTeorico,
   preguntas,
   decision,
   entregaConservada,
@@ -163,7 +165,9 @@ export function CorregirExamenForm({
       return
     }
 
-    toast.success(result.aprobado ? 'Examen aprobado' : 'Examen desaprobado')
+    toast.success(
+      `Examen${result.numeroTeorico !== null ? ` N° ${result.numeroTeorico}` : ''} ${result.aprobado ? 'aprobado' : 'desaprobado'}`,
+    )
     router.push(`/examenes/${encodeURIComponent(fut)}`)
     router.refresh()
   })
@@ -245,6 +249,11 @@ export function CorregirExamenForm({
       <section className="card card-border bg-base-100">
       <section className="card-body">
       <section className="flex flex-col gap-2" aria-label="Notas">
+        {numeroTeorico !== null ? (
+          <p>
+            <strong>Examen N° {numeroTeorico}</strong>
+          </p>
+        ) : null}
         <p>
           {entregaConservada && puntajeInicial !== null
             ? `Nota de la entrega: ${puntajeInicial}%`

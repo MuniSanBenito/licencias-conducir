@@ -4,6 +4,7 @@ export type ExamenVista = {
   id: string
   tipo: string
   estado: EstadoExamen
+  numeroTeorico: number | null
   puntaje: number | null
   aprobado: boolean
   abierto: boolean
@@ -58,6 +59,7 @@ export type ExamenVisible = {
   fut: string
   tipo: string
   estado: EstadoExamen
+  numeroTeorico: number | null
   puntaje: number | null
   aprobado: boolean
   abierto: boolean

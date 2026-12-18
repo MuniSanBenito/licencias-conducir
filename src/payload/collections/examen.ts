@@ -28,7 +28,7 @@ export const Examen: CollectionConfig = {
     useAsTitle: 'titulo',
     group: 'Exámenes',
     description: 'Instancia generada para un FUT. Las preguntas quedan congeladas al crearlo.',
-    defaultColumns: ['titulo', 'tipo', 'estado', 'puntaje', 'aprobado'],
+    defaultColumns: ['titulo', 'numeroTeorico', 'tipo', 'estado', 'puntaje', 'aprobado'],
   },
   access: {
     read: soloAutenticados,
@@ -107,6 +107,15 @@ export const Examen: CollectionConfig = {
       },
     },
     { name: 'puntaje', type: 'number' },
+    {
+      name: 'numeroTeorico',
+      type: 'number',
+      index: true,
+      admin: {
+        readOnly: true,
+        description: 'Número consecutivo que asigna el sistema al corregir el examen. No cambia al re-corregir.',
+      },
+    },
     { name: 'puntajeInicial', type: 'number', admin: { readOnly: true, description: 'Nota de la entrega, antes de corregir.' } },
     {
       name: 'entregaConservada',

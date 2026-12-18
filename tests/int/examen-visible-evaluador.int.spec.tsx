@@ -13,6 +13,7 @@ const pendiente: ExamenVista = {
   id: 'examen-1',
   tipo: 'unico',
   estado: 'pendiente',
+  numeroTeorico: null,
   puntaje: null,
   aprobado: false,
   abierto: true,
@@ -29,6 +30,7 @@ function examenPendiente(): ExamenCorreccion {
     fut: '3001',
     tipo: 'unico',
     estado: 'pendiente',
+    numeroTeorico: null,
     puntaje: null,
     aprobado: false,
     abierto: true,
@@ -152,6 +154,28 @@ describe('el evaluador ve el examen apenas se crea', () => {
     )
 
     expect(screen.getByText(/Cambió la respuesta/)).toBeTruthy()
+  })
+
+  it('muestra el número teórico en el trámite y en la corrección', () => {
+    render(
+      <ListaExamenes
+        fut="3001"
+        categorias={['autos']}
+        examenes={[{ ...pendiente, estado: 'corregido', aprobado: true, numeroTeorico: 5 }]}
+      />,
+    )
+
+    expect(screen.getByText('N° 5')).toBeTruthy()
+  })
+
+  it('muestra el número teórico en el panel de corrección', () => {
+    render(
+      <CorregirExamenPage
+        examen={{ ...examenEnviadoIncorrecto(), estado: 'corregido', numeroTeorico: 5 }}
+      />,
+    )
+
+    expect(screen.getByText(/Examen N° 5/)).toBeTruthy()
   })
 
   it('un examen pendiente no ofrece agregar categorías desde la corrección', () => {

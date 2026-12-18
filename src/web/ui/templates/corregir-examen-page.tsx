@@ -64,6 +64,7 @@ export function CorregirExamenPage({
           </p>
           <CorregirExamenForm
             fut={examen.fut}
+            numeroTeorico={examen.numeroTeorico}
             preguntas={examen.preguntas}
             decision={examen.mixto ? null : decision}
             entregaConservada={examen.entregaConservada}

@@ -80,6 +80,7 @@ export interface Config {
     pregunta: Pregunta;
     'imagen-pregunta': ImagenPregunta;
     'categoria-examen': CategoriaExaman;
+    contador: Contador;
     examen: Examan;
     puesto: Puesto;
     'payload-kv': PayloadKv;
@@ -101,6 +102,7 @@ export interface Config {
     pregunta: PreguntaSelect<false> | PreguntaSelect<true>;
     'imagen-pregunta': ImagenPreguntaSelect<false> | ImagenPreguntaSelect<true>;
     'categoria-examen': CategoriaExamenSelect<false> | CategoriaExamenSelect<true>;
+    contador: ContadorSelect<false> | ContadorSelect<true>;
     examen: ExamenSelect<false> | ExamenSelect<true>;
     puesto: PuestoSelect<false> | PuestoSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -427,6 +429,17 @@ export interface CategoriaExaman {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contador".
+ */
+export interface Contador {
+  id: string;
+  clave: string;
+  valor: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Instancia generada para un FUT. Las preguntas quedan congeladas al crearlo.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -458,6 +471,10 @@ export interface Examan {
    */
   abierto?: boolean | null;
   puntaje?: number | null;
+  /**
+   * Número consecutivo que asigna el sistema al corregir el examen. No cambia al re-corregir.
+   */
+  numeroTeorico?: number | null;
   /**
    * Nota de la entrega, antes de corregir.
    */
@@ -616,6 +633,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'categoria-examen';
         value: string | CategoriaExaman;
+      } | null)
+    | ({
+        relationTo: 'contador';
+        value: string | Contador;
       } | null)
     | ({
         relationTo: 'examen';
@@ -876,6 +897,16 @@ export interface CategoriaExamenSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contador_select".
+ */
+export interface ContadorSelect<T extends boolean = true> {
+  clave?: T;
+  valor?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "examen_select".
  */
 export interface ExamenSelect<T extends boolean = true> {
@@ -888,6 +919,7 @@ export interface ExamenSelect<T extends boolean = true> {
   actividadEn?: T;
   abierto?: T;
   puntaje?: T;
+  numeroTeorico?: T;
   puntajeInicial?: T;
   entregaConservada?: T;
   aprobado?: T;

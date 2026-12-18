@@ -47,6 +47,7 @@ import {
   tiposExamenParaCategorias,
 } from './reglas'
 import { decisionDeIdentificacion } from './codigo-puesto'
+import { siguienteNumeroTeorico } from './numero-teorico'
 import { puestoDeTabletHabilitada } from './sesion-examen'
 import { borrarSesionPostulante, guardarSesionPostulante, leerFutPostulante } from './sesion-postulante'
 
@@ -78,7 +79,7 @@ type ResultadoAlta = { ok: true; fut: string } | { ok: false; error: string }
 type ResultadoEnvio = { ok: true } | { ok: false; error: string }
 
 type ResultadoCorreccion =
-  | { ok: true; puntaje: number; aprobado: boolean }
+  | { ok: true; puntaje: number; aprobado: boolean; numeroTeorico: number | null }
   | { ok: false; error: string }
 
 type ExamenCargado =
@@ -603,7 +604,12 @@ export async function corregirExamen(
 
     revalidarExamen(cargado.fut, tipo)
 
-    return { ok: true, puntaje: correccion.puntaje, aprobado: correccion.aprobado }
+    return {
+      ok: true,
+      puntaje: correccion.puntaje,
+      aprobado: correccion.aprobado,
+      numeroTeorico: correccion.numeroTeorico,
+    }
   } catch (error) {
     console.error(error)
     return {
@@ -661,6 +667,10 @@ async function guardarCorreccion(
 
   const resultado = puntajeDeConjuntos(leido.conjuntos, leido.correctas)
   const motivoDecision = (input.motivoDecision ?? '').trim()
+  // El número teórico se asigna una sola vez, en la primera corrección.
+  // Re-corregir conserva el que ya tiene el examen.
+  const numeroTeorico =
+    typeof examen.numeroTeorico === 'number' ? examen.numeroTeorico : await siguienteNumeroTeorico()
   const cambios = armarRectificaciones(identificadas, anteriores, leido.conjuntos)
   const ahora = new Date().toISOString()
   const historia = Array.isArray(examen.rectificaciones) ? [...examen.rectificaciones] : []
@@ -682,6 +692,7 @@ async function guardarCorreccion(
     data: {
       estado: 'corregido',
       puntaje: resultado.puntaje,
+      numeroTeorico,
       aprobado: input.aprobado,
       motivoDecision,
       corregidoEn: ahora,
@@ -692,7 +703,7 @@ async function guardarCorreccion(
     overrideAccess: true,
   })
 
-  return { puntaje: resultado.puntaje, aprobado: input.aprobado }
+  return { puntaje: resultado.puntaje, aprobado: input.aprobado, numeroTeorico }
 }
 
 export async function corregirExamenDelFut(
@@ -729,6 +740,7 @@ export async function corregirExamenDelFut(
 
   let puntaje = 0
   let guardados = 0
+  let numeroTeorico: number | null = null
 
   try {
     for (const examen of examenes.docs) {
@@ -738,6 +750,7 @@ export async function corregirExamenDelFut(
 
       const correccion = await guardarCorreccion(examen, input, responsableDe(user))
       puntaje = correccion.puntaje
+      numeroTeorico = correccion.numeroTeorico
       guardados += 1
       revalidarExamen(fut, examen.tipo)
     }
@@ -753,7 +766,7 @@ export async function corregirExamenDelFut(
     return { ok: false, error: 'El examen todavía no fue enviado' }
   }
 
-  return { ok: true, puntaje, aprobado: input.aprobado }
+  return { ok: true, puntaje, aprobado: input.aprobado, numeroTeorico }
 }
 
 type ResultadoAviso = { ok: true; aviso: string } | { ok: false; error: string }

@@ -13,6 +13,7 @@ import { Ciudadano } from './payload/collections/ciudadano'
 import { DiaInhabil } from './payload/collections/dia-inhabil'
 import { Dev } from './payload/collections/dev'
 import { CategoriaExamen } from './payload/collections/categoria-examen'
+import { Contador } from './payload/collections/contador'
 import { Examen } from './payload/collections/examen'
 import { Puesto } from './payload/collections/puesto'
 import { Fut } from './payload/collections/fut'
@@ -75,6 +76,7 @@ export default buildConfig({
     Pregunta,
     ImagenPregunta,
     CategoriaExamen,
+    Contador,
     Examen,
     Puesto,
   ],
