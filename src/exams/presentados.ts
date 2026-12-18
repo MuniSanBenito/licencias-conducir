@@ -180,7 +180,7 @@ export function categoriasDelTramite(
   for (const examen of examenes) {
     if (examen.tipo === TIPO_EXAMEN_UNICO) {
       if (categorias.length === 0) {
-        return tiposSiempre(catalogo)
+        return []
       }
 
       return tiposExamenParaCategorias(categorias, catalogo)
@@ -194,24 +194,6 @@ export function categoriasDelTramite(
   }
 
   return ordenarSlugs(presentes, catalogo)
-}
-
-function tiposSiempre(catalogo: readonly CategoriaCatalogo[]) {
-  const slugs: string[] = []
-
-  for (const categoria of catalogo) {
-    if (categoria.activa && categoria.siempre) {
-      slugs.push(categoria.slug)
-    }
-  }
-
-  const ordenados = ordenarSlugs(slugs, catalogo)
-
-  if (ordenados.length === 0) {
-    return ['general']
-  }
-
-  return ordenados
 }
 
 function resumirEstado(partes: readonly Pick<ParteExamen, 'estado' | 'aprobado'>[]) {

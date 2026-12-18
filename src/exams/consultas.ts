@@ -502,13 +502,13 @@ function categoriasGuardadas(
   }
 
   if (typeof examen.fut === 'string') {
-    return ['general']
+    return []
   }
 
   const categorias = categoriasValidas(Array.isArray(examen.fut.categorias) ? examen.fut.categorias : [])
 
   if (categorias.length === 0) {
-    return ['general']
+    return []
   }
 
   return tiposExamenParaCategorias(categorias, catalogo)

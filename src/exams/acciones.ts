@@ -26,6 +26,7 @@ import {
   categoriasParaRendir,
   categoriasValidas,
   coincidenDatosPostulante,
+  type CategoriaLicencia,
   DNI_PATTERN,
   esSlugCategoria,
   esTipoExamenGuardado,
@@ -915,7 +916,7 @@ async function categoriasDelCatalogo(valores: readonly string[]) {
 }
 
 function slugsDeFut(categorias: readonly string[]) {
-  return [...categorias] as ('motos' | 'autos' | 'otros')[]
+  return [...categorias] as CategoriaLicencia[]
 }
 
 async function guardarCategoriasFut(futId: string, categorias: readonly string[]) {

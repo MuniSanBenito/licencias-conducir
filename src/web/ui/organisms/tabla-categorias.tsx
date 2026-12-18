@@ -9,7 +9,6 @@ export type FilaCategoria = {
   id: string
   nombre: string
   cantidad: number
-  alcance: string
   orden: number
   estado: string
   claseEstado: string
@@ -19,7 +18,6 @@ export type FilaCategoria = {
 const COLUMNAS: LegacyColumnDef<FilaCategoria>[] = [
   { accessorKey: 'nombre', header: 'Nombre' },
   { accessorKey: 'cantidad', header: 'Preguntas' },
-  { accessorKey: 'alcance', header: 'En el examen' },
   { accessorKey: 'orden', header: 'Orden' },
   {
     accessorKey: 'estado',

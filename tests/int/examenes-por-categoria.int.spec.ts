@@ -19,32 +19,40 @@ import {
 } from '@/exams/reglas'
 
 describe('exámenes según la categoría del FUT', () => {
-  it('motos incluye las preguntas generales y las de motos', () => {
-    expect(tiposExamenParaCategoria('motos')).toEqual(['general', 'motos'])
+  it('motos rinde solo motos, sin el examen general', () => {
+    expect(tiposExamenParaCategoria('motos')).toEqual(['motos'])
   })
 
-  it('autos incluye las preguntas generales y las de autos', () => {
-    expect(tiposExamenParaCategoria('autos')).toEqual(['general', 'autos'])
+  it('autos rinde solo autos, sin el examen general', () => {
+    expect(tiposExamenParaCategoria('autos')).toEqual(['autos'])
   })
 
-  it('otros incluye las preguntas generales y las de otros', () => {
-    expect(tiposExamenParaCategoria('otros')).toEqual(['general', 'otros'])
+  it('otros rinde solo otros, sin el examen general', () => {
+    expect(tiposExamenParaCategoria('otros')).toEqual(['otros'])
   })
 
-  it('todas las categorías arman un solo conjunto, con el general una vez', () => {
-    expect(tiposExamenParaCategorias(['autos', 'motos', 'otros'])).toEqual(['general', 'motos', 'autos', 'otros'])
+  it('el examen general entra solo si se lo elige, como cualquier categoría', () => {
+    expect(tiposExamenParaCategoria('general')).toEqual(['general'])
+    expect(tiposExamenParaCategorias(['autos', 'general'])).toEqual(['general', 'autos'])
   })
 
-  it('una categoría nueva se suma después de general', () => {
+  it('todas las categorías elegidas arman un solo conjunto, en orden de catálogo', () => {
+    expect(tiposExamenParaCategorias(['autos', 'motos', 'otros'])).toEqual(['motos', 'autos', 'otros'])
+    expect(tiposExamenParaCategorias(['autos', 'general', 'motos', 'otros'])).toEqual([
+      'general',
+      'motos',
+      'autos',
+      'otros',
+    ])
+  })
+
+  it('una categoría nueva entra solo si se la elige, sin sumar ninguna otra', () => {
     expect(
       tiposExamenParaCategorias(
         ['camiones'],
-        [
-          ...CATALOGO_INICIAL,
-          { slug: 'camiones', nombre: 'Camiones', cantidad: 40, siempre: false, orden: 4, activa: true },
-        ],
+        [...CATALOGO_INICIAL, { slug: 'camiones', nombre: 'Camiones', cantidad: 40, orden: 4, activa: true }],
       ),
-    ).toEqual(['general', 'camiones'])
+    ).toEqual(['camiones'])
   })
 
   it('rechaza un FUT sin categorías', () => {

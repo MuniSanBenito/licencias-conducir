@@ -24,7 +24,7 @@ function vistaPrevia(valores: readonly string[], catalogo: readonly CategoriaCat
   const validas = categoriasParaRendir(valores, categoriasElegibles(catalogo))
 
   if (validas.length === 0) {
-    return 'Elegí al menos una categoría. General se suma solo.'
+    return 'Elegí al menos una categoría.'
   }
 
   return `El examen va a tener: ${etiquetasTipos(tiposExamenParaCategorias(validas, catalogo), nombresDeCategorias(catalogo))}.`
@@ -102,8 +102,8 @@ function FormularioCategorias({
           <h3 className="text-lg font-bold">Categorías del examen</h3>
           <p className="mt-2">
             {hayExamen
-              ? 'Marcá todo lo que tiene que rendir. General se incluye solo. Cuando la persona se identifica en la tablet, las preguntas quedan fijas.'
-              : 'Marcá todo lo que tiene que rendir. Al guardar se arma el examen, con esas preguntas y las generales.'}
+              ? 'Marcá todo lo que tiene que rendir. Cuando la persona se identifica en la tablet, las preguntas quedan fijas.'
+              : 'Marcá todo lo que tiene que rendir. Al guardar se arma el examen.'}
           </p>
         </header>
         <fieldset className="fieldset">

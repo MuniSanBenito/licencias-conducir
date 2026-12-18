@@ -60,9 +60,9 @@ export function IdentificarPostulanteForm({
         <header>
           <h2 className="text-xl font-bold">Empezar el examen</h2>
           <p className="mt-2 text-sm leading-relaxed opacity-70">
-            Tablet habilitada: {nombrePuesto}. Si el FUT es nuevo, elegí al menos una categoría. El examen incluye esas
-            preguntas y las generales. Si el FUT ya existe, tiene que coincidir el DNI. Las categorías de esta
-            pantalla no lo cambian.
+            Tablet habilitada: {nombrePuesto}. Si el FUT es nuevo, elegí al menos una categoría. El examen incluye las
+            preguntas de las categorías elegidas. Si el FUT ya existe, tiene que coincidir el DNI. Las categorías de
+            esta pantalla no lo cambian.
           </p>
         </header>
         <label className="fieldset-legend" htmlFor="fut">

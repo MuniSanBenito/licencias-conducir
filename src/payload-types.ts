@@ -343,7 +343,7 @@ export interface Fut {
   apellido: string;
   nombre: string;
   domicilio?: string | null;
-  categorias: ('motos' | 'autos' | 'otros')[];
+  categorias: ('general' | 'motos' | 'autos' | 'otros')[];
   updatedAt: string;
   createdAt: string;
 }
@@ -415,10 +415,6 @@ export interface CategoriaExaman {
    * Cuántas preguntas activas entran en el examen. Si hay menos, entran todas.
    */
   cantidad: number;
-  /**
-   * General entra sola. Las demás se eligen en el trámite.
-   */
-  siempre?: boolean | null;
   /**
    * Orden de la sección dentro del examen. El menor va primero.
    */
@@ -873,7 +869,6 @@ export interface CategoriaExamenSelect<T extends boolean = true> {
   slug?: T;
   nombre?: T;
   cantidad?: T;
-  siempre?: T;
   orden?: T;
   activa?: T;
   updatedAt?: T;

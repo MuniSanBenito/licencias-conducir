@@ -11,7 +11,6 @@ type FormularioValues = {
   nombre: string
   cantidad: number
   orden: number
-  siempre: boolean
   activa: boolean
 }
 
@@ -26,7 +25,6 @@ export function FormularioCategoria({ categoria }: { categoria?: CategoriaExamen
       nombre: categoria?.nombre ?? '',
       cantidad: categoria?.cantidad ?? 100,
       orden: categoria?.orden ?? 0,
-      siempre: categoria?.siempre ?? false,
       activa: categoria?.activa ?? true,
     },
   })
@@ -41,7 +39,6 @@ export function FormularioCategoria({ categoria }: { categoria?: CategoriaExamen
     formData.set('nombre', data.nombre)
     formData.set('cantidad', String(data.cantidad))
     formData.set('orden', String(data.orden))
-    formData.set('siempre', data.siempre ? '1' : '0')
     formData.set('activa', data.activa ? '1' : '0')
 
     const result = await guardarCategoriaExamen(formData)
@@ -131,12 +128,6 @@ export function FormularioCategoria({ categoria }: { categoria?: CategoriaExamen
       </section>
 
       <fieldset className="flex flex-col gap-3">
-        <label className="flex items-start gap-3">
-          <input type="checkbox" className="checkbox checkbox-neutral mt-1" {...register('siempre')} />
-          <span>
-            <strong>Entra en todos los exámenes.</strong> No se tilda en el trámite. General funciona así.
-          </span>
-        </label>
         <label className="flex items-center gap-3">
           <input type="checkbox" className="checkbox checkbox-neutral" {...register('activa')} />
           Se ofrece en el trámite y entra en exámenes nuevos

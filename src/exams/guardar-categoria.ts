@@ -19,7 +19,6 @@ export async function guardarCategoriaExamen(formData: FormData): Promise<Result
   const nombre = String(formData.get('nombre') ?? '').trim()
   const cantidad = Number(formData.get('cantidad'))
   const orden = Number(formData.get('orden'))
-  const siempre = formData.get('siempre') === '1'
   const activa = formData.get('activa') === '1'
 
   if (!nombre) {
@@ -38,7 +37,6 @@ export async function guardarCategoriaExamen(formData: FormData): Promise<Result
     nombre,
     cantidad,
     orden,
-    siempre,
     activa,
   }
 

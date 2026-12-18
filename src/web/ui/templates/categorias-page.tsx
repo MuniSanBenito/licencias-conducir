@@ -11,7 +11,6 @@ function filasDe(categorias: readonly CategoriaExamenVista[]) {
       id: categoria.id,
       nombre: categoria.nombre,
       cantidad: categoria.cantidad,
-      alcance: categoria.siempre ? 'En todos' : 'Si se elige',
       orden: categoria.orden,
       estado: categoria.activa ? 'Activa' : 'Inactiva',
       claseEstado: categoria.activa ? 'badge-success' : 'badge-ghost',

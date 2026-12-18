@@ -1,6 +1,6 @@
 import { mismosIndices } from './preguntas-banco'
 
-export const CATEGORIAS_LICENCIA = ['motos', 'autos', 'otros'] as const
+export const CATEGORIAS_LICENCIA = ['general', 'motos', 'autos', 'otros'] as const
 
 export type CategoriaLicencia = (typeof CATEGORIAS_LICENCIA)[number]
 
@@ -45,6 +45,7 @@ export const MENSAJE_FUT = 'El FUT es solo un número'
 export const DNI_PATTERN = /^\d{7,8}$/
 
 export const ETIQUETA_CATEGORIA: Record<CategoriaLicencia, string> = {
+  general: 'General',
   motos: 'Motos',
   autos: 'Autos',
   otros: 'Otros',
@@ -89,7 +90,6 @@ export type CategoriaCatalogo = {
   slug: string
   nombre: string
   cantidad: number
-  siempre: boolean
   orden: number
   activa: boolean
 }
@@ -97,10 +97,10 @@ export type CategoriaCatalogo = {
 export const CANTIDAD_PREGUNTAS_INICIAL = 100
 
 export const CATALOGO_INICIAL: readonly CategoriaCatalogo[] = [
-  { slug: 'general', nombre: 'General', cantidad: CANTIDAD_PREGUNTAS_INICIAL, siempre: true, orden: 0, activa: true },
-  { slug: 'motos', nombre: 'Motos', cantidad: CANTIDAD_PREGUNTAS_INICIAL, siempre: false, orden: 1, activa: true },
-  { slug: 'autos', nombre: 'Autos', cantidad: CANTIDAD_PREGUNTAS_INICIAL, siempre: false, orden: 2, activa: true },
-  { slug: 'otros', nombre: 'Otros', cantidad: CANTIDAD_PREGUNTAS_INICIAL, siempre: false, orden: 3, activa: true },
+  { slug: 'general', nombre: 'General', cantidad: CANTIDAD_PREGUNTAS_INICIAL, orden: 0, activa: true },
+  { slug: 'motos', nombre: 'Motos', cantidad: CANTIDAD_PREGUNTAS_INICIAL, orden: 1, activa: true },
+  { slug: 'autos', nombre: 'Autos', cantidad: CANTIDAD_PREGUNTAS_INICIAL, orden: 2, activa: true },
+  { slug: 'otros', nombre: 'Otros', cantidad: CANTIDAD_PREGUNTAS_INICIAL, orden: 3, activa: true },
 ]
 
 const SLUG_CATEGORIA = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -168,12 +168,12 @@ export function categoriasValidas(valores: readonly string[]) {
 }
 
 export function categoriasElegibles(
-  categorias: readonly Pick<CategoriaCatalogo, 'slug' | 'nombre' | 'activa' | 'siempre'>[],
+  categorias: readonly Pick<CategoriaCatalogo, 'slug' | 'nombre' | 'activa'>[],
 ) {
   const lista: { slug: string; nombre: string }[] = []
 
   for (const categoria of categorias) {
-    if (categoria.activa && !categoria.siempre) {
+    if (categoria.activa) {
       lista.push({ slug: categoria.slug, nombre: categoria.nombre })
     }
   }
@@ -295,7 +295,6 @@ export function tiposExamenParaCategorias(
   const activas = [...catalogo]
   activas.sort(porOrdenCatalogo)
 
-  let hayElegida = false
   const tipos: string[] = []
 
   for (const categoria of activas) {
@@ -303,18 +302,14 @@ export function tiposExamenParaCategorias(
       continue
     }
 
-    if (!categoria.siempre && !pedidas.has(categoria.slug)) {
+    if (!pedidas.has(categoria.slug)) {
       continue
-    }
-
-    if (!categoria.siempre) {
-      hayElegida = true
     }
 
     tipos.push(categoria.slug)
   }
 
-  if (!hayElegida) {
+  if (tipos.length === 0) {
     throw new Error('Elegí al menos una categoría')
   }
 

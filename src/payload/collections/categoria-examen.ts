@@ -53,7 +53,7 @@ export const CategoriaExamen: CollectionConfig = {
     useAsTitle: 'nombre',
     group: 'Exámenes',
     description: 'Cada categoría define cuántas preguntas entran en el examen. Las claves entran siempre.',
-    defaultColumns: ['nombre', 'cantidad', 'siempre', 'activa'],
+    defaultColumns: ['nombre', 'cantidad', 'activa'],
   },
   access: {
     read: soloAutenticados,
@@ -87,15 +87,6 @@ export const CategoriaExamen: CollectionConfig = {
       defaultValue: 100,
       admin: {
         description: 'Cuántas preguntas activas entran en el examen. Si hay menos, entran todas.',
-      },
-    },
-    {
-      name: 'siempre',
-      type: 'checkbox',
-      label: 'Entra en todos los exámenes',
-      defaultValue: false,
-      admin: {
-        description: 'General entra sola. Las demás se eligen en el trámite.',
       },
     },
     {

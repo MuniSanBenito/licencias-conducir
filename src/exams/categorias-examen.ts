@@ -11,7 +11,6 @@ type DocumentoCategoria = {
   slug?: string | null
   nombre?: string | null
   cantidad?: number | null
-  siempre?: boolean | null
   orden?: number | null
   activa?: boolean | null
 }
@@ -34,7 +33,6 @@ export function aCategoriaExamen(doc: DocumentoCategoria): CategoriaExamenVista 
     slug: doc.slug,
     nombre: doc.nombre,
     cantidad: cantidadGuardada(doc.cantidad),
-    siempre: doc.siempre === true,
     orden: typeof doc.orden === 'number' ? doc.orden : 0,
     activa: doc.activa !== false,
   }
