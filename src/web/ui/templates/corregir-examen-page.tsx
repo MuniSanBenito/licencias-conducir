@@ -60,7 +60,7 @@ export function CorregirExamenPage({
           ) : null}
           <p className="text-sm opacity-70">
             La entrega queda aparte de la corrección. Podés cambiar cualquier respuesta, también una clave, y el sistema
-            recalcula la nota. Si te apartás del 80 %, escribí el motivo.
+            recalcula la nota. Las notas o comentarios al decidir son opcionales.
           </p>
           <CorregirExamenForm
             fut={examen.fut}

@@ -70,7 +70,7 @@ function rectificacionesDe(examen: Examan) {
   const lista: ExamenCorreccion['rectificaciones'] = []
 
   for (const cambio of examen.rectificaciones ?? []) {
-    if (!cambio.preguntaId || !cambio.motivo || !cambio.fecha) {
+    if (!cambio.preguntaId || !cambio.fecha) {
       continue
     }
 
@@ -78,7 +78,7 @@ function rectificacionesDe(examen: Examan) {
       preguntaId: cambio.preguntaId,
       anteriores: cambio.anteriores ?? [],
       nuevas: cambio.nuevas ?? [],
-      motivo: cambio.motivo,
+      motivo: cambio.motivo ?? '',
       responsableNombre: cambio.responsableNombre ?? 'Instructor',
       fecha: cambio.fecha,
     })

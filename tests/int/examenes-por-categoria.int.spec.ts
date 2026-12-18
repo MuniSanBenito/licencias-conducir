@@ -8,8 +8,9 @@ import {
   coincidenDatosPostulante,
   copiaDeEntrega,
   mensajeObligatorias,
-  motivoSiSeAparta,
   normalizarDni,
+  PUNTAJE_MINIMO_APROBACION,
+  recomendadoPorNota,
   numerosObligatoriosSinRespuesta,
   FUT_PATTERN,
   normalizarFut,
@@ -65,15 +66,15 @@ describe('exámenes según la categoría del FUT', () => {
     expect(FUT_PATTERN.test('FUT-2048')).toBe(false)
   })
 
-  it('aprueba con el 80 por ciento', () => {
-    expect(calcularResultado([0, 1, 2], [0, 1, 2])).toEqual({
-      aciertos: 3,
-      puntaje: 100,
+  it('aprueba con el 90 por ciento', () => {
+    expect(calcularResultado([0, 0, 0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toEqual({
+      aciertos: 9,
+      puntaje: 90,
       aprobado: true,
     })
   })
 
-  it('desaprueba por debajo del 80 por ciento', () => {
+  it('desaprueba por debajo del 90 por ciento', () => {
     expect(calcularResultado([0, 1, 0], [0, 1, 2])).toEqual({
       aciertos: 2,
       puntaje: 67,
@@ -98,7 +99,7 @@ describe('exámenes según la categoría del FUT', () => {
     })
   })
 
-  it('el evaluador puede aprobar aunque el puntaje no llegue a 80', () => {
+  it('el evaluador puede aprobar aunque el puntaje no llegue a 90', () => {
     expect(armarCorreccion([0, 0, 0], [1, 1, 1], true)).toEqual({
       estado: 'corregido',
       respuestas: [0, 0, 0],
@@ -129,17 +130,14 @@ describe('exámenes según la categoría del FUT', () => {
     expect(puedeAprobarConClaves([[0]], [[0]], [true])).toBe(true)
   })
 
-  it('el 80 por ciento recomienda y apartarse exige motivo', () => {
-    expect(motivoSiSeAparta(80, true, '')).toBe('')
-    expect(motivoSiSeAparta(79, false, '')).toBe('')
-    expect(motivoSiSeAparta(100, false, 'La persona no completó el examen')).toBe(
-      'La persona no completó el examen',
-    )
-    expect(() => motivoSiSeAparta(79, true, 'corto')).toThrow('80')
-    expect(() => motivoSiSeAparta(80, false, '')).toThrow('80')
+  it('el 90 por ciento solo recomienda, apartarse no exige motivo', () => {
+    expect(PUNTAJE_MINIMO_APROBACION).toBe(90)
+    expect(recomendadoPorNota(90)).toBe(true)
+    expect(recomendadoPorNota(89)).toBe(false)
+    expect(recomendadoPorNota(100)).toBe(true)
   })
 
-  it('la corrección no reemplaza la entrega original', () => {
+  it('la corrección no reemplaza la entrega original y cambiar no exige motivo', () => {
     const original = copiaDeEntrega([[0], []])
     const cambios = armarRectificaciones(
       [
@@ -148,7 +146,6 @@ describe('exámenes según la categoría del FUT', () => {
       ],
       original,
       [[0], [1]],
-      { clave: 'La persona marcó la opción correcta y el lápiz no tomó' },
     )
 
     expect(original).toEqual([[0], []])
@@ -157,15 +154,14 @@ describe('exámenes según la categoría del FUT', () => {
         preguntaId: 'clave',
         anteriores: [],
         nuevas: [1],
-        motivo: 'La persona marcó la opción correcta y el lápiz no tomó',
       },
     ])
-    expect(() =>
-      armarRectificaciones([{ id: 'clave', numero: 2 }], [[]], [[1]], { clave: 'corto' }),
-    ).toThrow('pregunta 2')
+    expect(armarRectificaciones([{ id: 'clave', numero: 2 }], [[]], [[1]])).toEqual([
+      { preguntaId: 'clave', anteriores: [], nuevas: [1] },
+    ])
   })
 
-  it('el evaluador puede desaprobar aunque el puntaje llegue a 80', () => {
+  it('el evaluador puede desaprobar aunque el puntaje llegue a 90', () => {
     expect(armarCorreccion([0, 1, 2], [0, 1, 2], false)).toEqual({
       estado: 'corregido',
       respuestas: [0, 1, 2],

@@ -513,7 +513,7 @@ export interface Examan {
         preguntaId: string;
         anteriores?: number[] | null;
         nuevas?: number[] | null;
-        motivo: string;
+        motivo?: string | null;
         responsableId?: string | null;
         responsableNombre?: string | null;
         fecha: string;

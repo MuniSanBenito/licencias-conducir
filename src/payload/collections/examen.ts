@@ -219,7 +219,7 @@ export const Examen: CollectionConfig = {
         { name: 'preguntaId', type: 'text', required: true },
         { name: 'anteriores', type: 'number', hasMany: true },
         { name: 'nuevas', type: 'number', hasMany: true },
-        { name: 'motivo', type: 'textarea', required: true },
+        { name: 'motivo', type: 'textarea' },
         { name: 'responsableId', type: 'text' },
         { name: 'responsableNombre', type: 'text' },
         { name: 'fecha', type: 'date', required: true },

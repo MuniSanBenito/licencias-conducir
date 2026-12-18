@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
@@ -59,6 +59,24 @@ function examenPendiente(): ExamenCorreccion {
   }
 }
 
+function examenEnviadoIncorrecto(): ExamenCorreccion {
+  const examen = examenPendiente()
+
+  return {
+    ...examen,
+    estado: 'enviado',
+    preguntas: [
+      {
+        ...examen.preguntas[0],
+        respuesta: 0,
+        respuestasElegidas: [0],
+        respuestasOriginales: [0],
+        seleccion: '0',
+      },
+    ],
+  }
+}
+
 afterEach(() => {
   cleanup()
 })
@@ -95,6 +113,45 @@ describe('el evaluador ve el examen apenas se crea', () => {
     expect(screen.getByRole('heading', { name: 'Falta una categoría' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Autos' })).toBeTruthy()
     expect(screen.queryByRole('checkbox', { name: 'Motos' })).toBeNull()
+  })
+
+  it('resalta la pregunta incorrecta en vivo y cambiarla no pide motivo', () => {
+    render(<CorregirExamenPage examen={examenEnviadoIncorrecto()} />)
+
+    expect(screen.getByText('Incorrecta')).toBeTruthy()
+    expect(screen.getByText('Incorrectas: 1 de 1')).toBeTruthy()
+    expect(screen.queryByLabelText(/Motivo de la corrección/)).toBeNull()
+
+    const nota = screen.getByLabelText(/Notas o comentarios/)
+    expect(nota.getAttribute('required')).toBeNull()
+
+    fireEvent.click(screen.getByRole('radio', { name: /El que ya circula/ }))
+
+    expect(screen.queryByText('Incorrecta')).toBeNull()
+    expect(screen.getByText('Incorrectas: 0 de 1')).toBeTruthy()
+    expect(screen.queryByLabelText(/Motivo de la corrección/)).toBeNull()
+  })
+
+  it('muestra una corrección anterior aunque no tenga motivo', () => {
+    render(
+      <CorregirExamenPage
+        examen={{
+          ...examenEnviadoIncorrecto(),
+          rectificaciones: [
+            {
+              preguntaId: 'pregunta-1',
+              anteriores: [0],
+              nuevas: [1],
+              motivo: '',
+              responsableNombre: 'evaluador@ejemplo.test',
+              fecha: '2026-12-18T00:00:00.000Z',
+            },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText(/Cambió la respuesta/)).toBeTruthy()
   })
 
   it('un examen pendiente no ofrece agregar categorías desde la corrección', () => {

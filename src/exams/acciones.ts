@@ -36,7 +36,6 @@ import {
   MENSAJE_CATEGORIAS_EN_CURSO,
   MENSAJE_EXAMEN_CERRADO,
   mensajeObligatorias,
-  motivoSiSeAparta,
   numerosObligatoriosSinRespuesta,
   MENSAJE_EXAMEN_INCOMPLETO,
   MENSAJE_FUT,
@@ -62,7 +61,6 @@ type AltaFutInput = {
 type CorreccionInput = {
   respuestas: Record<string, string>
   aprobado: boolean
-  motivos?: Record<string, string>
   motivoDecision?: string
 }
 
@@ -662,8 +660,8 @@ async function guardarCorreccion(
   }
 
   const resultado = puntajeDeConjuntos(leido.conjuntos, leido.correctas)
-  const motivoDecision = motivoSiSeAparta(resultado.puntaje, input.aprobado, input.motivoDecision ?? '')
-  const cambios = armarRectificaciones(identificadas, anteriores, leido.conjuntos, input.motivos ?? {})
+  const motivoDecision = (input.motivoDecision ?? '').trim()
+  const cambios = armarRectificaciones(identificadas, anteriores, leido.conjuntos)
   const ahora = new Date().toISOString()
   const historia = Array.isArray(examen.rectificaciones) ? [...examen.rectificaciones] : []
 
@@ -672,7 +670,6 @@ async function guardarCorreccion(
       preguntaId: cambio.preguntaId,
       anteriores: cambio.anteriores,
       nuevas: cambio.nuevas,
-      motivo: cambio.motivo,
       responsableId: responsable.id,
       responsableNombre: responsable.nombre,
       fecha: ahora,
